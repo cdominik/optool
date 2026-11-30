@@ -120,6 +120,18 @@ my $tests = [
    cmd => "./optool pyr 1 -q -a 1 3 3.5 4 -mmf 0.3 0.3 -l 30 3000 10 -s -o $dir",
    glob => "$dir/dustkapscatmat.dat"},
 
+  # Defaults of -mmf: values that are not given on the command line must
+  # be defined (they were not, which showed up in builds with OpenMP)
+  {name => 'mmf-one-argument',
+   prepare => "rm -f $dir/dustkapscatmat.dat",
+   cmd => "./optool pyr 1 -q -a 1 3 3.5 4 -mmf 0.3 -l 30 3000 10 -s -o $dir",
+   glob => "$dir/dustkapscatmat.dat"},
+
+  {name => 'mmf-no-argument',
+   prepare => "rm -f $dir/dustkapscatmat.dat",
+   cmd => "./optool pyr 1 -q -a 1 3 3.5 4 -mmf -l 30 3000 10 -s -o $dir",
+   glob => "$dir/dustkapscatmat.dat"},
+
   # An lnk file with decreasing wavelengths must be reversed correctly
   {name => 'lnk-reversed',
    prepare => "rm -f $dir/dustkapscatmat.dat",

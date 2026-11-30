@@ -27,7 +27,7 @@ ifeq ($(debug),true)
   ifeq ($(ifort),true)
     DEBUGGING = -check all -traceback -check bounds -O0 -g -check -fpe1
   else	
-    DEBUGGING = -fbounds-check -fbacktrace -O0 -ffpe-trap=invalid,zero,overflow -fcheck=all
+    DEBUGGING = -Wall -Wextra -fcheck=all -fbacktrace -O0 -ffpe-trap=invalid,zero,overflow -finit-real=snan -finit-integer=-9999999
   endif
 endif
 

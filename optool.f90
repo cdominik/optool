@@ -27,7 +27,7 @@ subroutine usage()
   write(stdo,'("")')
   write(stdo,'("===============================================================================")')
   write(stdo,'("optool - dust opacities from the command line")')
-  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 1.10.0")')
+  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 2.0")')
   write(stdo,'("")')
   write(stdo,'("-c                        List available materials")')
   write(stdo,'("-c KEY-or-FILE [Mfrac]    Add material with mass fraction. -c may be omitted")')
@@ -284,7 +284,7 @@ program optool
         call manual('all'); stop
 
      case('-version')
-        write(stdo,*) "OpTool version 1.10.0, October 2026, (c) C. Dominik, M. Min & R. Tazaki"
+        write(stdo,*) "OpTool version 2.0, November 2026, (c) C. Dominik, M. Min & R. Tazaki"
         stop
 
         ! ----------------------------------------------------------------------
@@ -575,20 +575,19 @@ program optool
            write(stde,*) "         MMF matrix elements when the phase shift is too large. See UserGuide."
            mmfss = .true.
         endif
+        ! Set the defaults first, so that all three values are defined
+        ! no matter how many of them are given on the command line.
+        mmf_a0     = 0.1d0  ! monomer radius in micron
+        mmf_struct = 0.2d0  ! a filling factor of 20%
+        mmf_kf     = 0d0    ! zero means: compute the prefactor from Df
         if (arg_is_1_number(i+1)) then
            i=i+1; call getarg(i,value); call uread(value,mmf_a0)
            if (arg_is_1_number(i+1)) then
               i=i+1; call getarg(i,value); read(value,*) mmf_struct
               if (arg_is_1_number(i+1)) then
                  i=i+1; call getarg(i,value); read(value,*) mmf_kf
-              else
-                 mmf_kf = 0
               endif
-           else
-              mmf_struct = 0.2  ! default is a filling factor of 20%
            endif
-        else
-           mmf_a0 = 0.1d0
         endif
      case('-cde')
         method = 'CDE'
@@ -1040,6 +1039,21 @@ program optool
   endif
 
   ! ----------------------------------------------------------------------
+  ! For MMF: precompute the Gaunt-type coefficients a(nu,n,p), b(nu,n,p)
+  ! once, for the largest truncation order that can occur on this
+  ! wavelength grid (set by the monomer size parameter at the shortest
+  ! wavelength; same formula as nstop in meanscatt).  The coefficients
+  ! are pure geometry -- independent of wavelength, material, grain size,
+  ! and aggregate structure.  This must happen here, in serial code: with
+  ! -d, ComputePart itself runs inside an OpenMP loop.  The cache is
+  ! read-only afterwards, so the parallel regions below need no locking.
+  ! ----------------------------------------------------------------------
+  if (method .eq. 'MMF') then
+     dum = 2.0_dp*pi*mmf_a0/minval(lam(1:nlam))
+     call gaunt_cache_init(nint(dum + 4.0_dp*dum**(1.0_dp/3.0_dp) + 2.0_dp))
+  endif
+
+  ! ----------------------------------------------------------------------
   ! Loop for splitting the output into files by grain size
   ! ----------------------------------------------------------------------
   if (split) then
@@ -1058,7 +1072,8 @@ program optool
      !$OMP shared(outdir,write_scatter,for_radmc,radmclbl)             &
      !$OMP shared(quiet,mmf_a0,mmf_struct,mmf_kf,mmfss)                &
      !$OMP shared(stdi,stdo,stde)                                      &
-     !$OMP private(ia,asplit,aminsplit,amaxsplit,label,p)
+     !$OMP private(ia,asplit,aminsplit,amaxsplit,label,p)              &
+     !$OMP schedule(dynamic,1)
      do ia=1,na
 
         ! Allocate the particle structure
@@ -1572,7 +1587,8 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   !$OMP private(iqsca,iqcor,iqgeo,nang2)                                  &
   !$OMP private(m_mono,m_agg,V_agg,nmono,Dfrac,kfrac)                     &
   !$OMP private(cext_mmf,csca_mmf,cabs_mmf,mmf_Gsca,factor)               &
-  !$OMP private(Smat_mmf,deltaphi,Smat_nbad)                              
+  !$OMP private(Smat_mmf,deltaphi,Smat_nbad)                              &
+  !$OMP schedule(dynamic,1)
   
   do ilam = 1,nlam
 
@@ -1670,27 +1686,29 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
                        call MeerhoffMie(rmie,rmie/5000d0,e1mie,e2mie,csmie,cemie, &
                             Mief11,Mief12,Mief33,Mief34,nang)
                     endif
+                    Mief34 = - Mief34 ! Flip sign to make sure we follow BH convention
                  endif
                  Mief22 = Mief11; Mief44 = Mief33
               else
                  cemie = qext * pi * rad**2
                  csmie = qsca * pi * rad**2
-                 factor= 2d0*pi/csmie/wvno**2
+
+                 factor= 4d0*pi/csmie/wvno**2 ! <-- changed from 2d0 to 4d0
                  do j=1,nang/2
-                    Mief11(j)        = (M2(j,1) + M1(j,1)) * factor
-                    Mief12(j)        = (M2(j,1) - M1(j,1)) * factor
-                    Mief22(j)        = (M2(j,1) + M1(j,1)) * factor
-                    Mief33(j)        = (S21(j,1))          * factor
-                    Mief34(j)        = (-D21(j,1))         * factor
-                    Mief44(j)        = (S21(j,1))          * factor
+                    Mief11(j)        = 0.5*(M2(j,1) + M1(j,1)) * factor 
+                    Mief12(j)        = 0.5*(M2(j,1) - M1(j,1)) * factor
+                    Mief22(j)        = 0.5*(M2(j,1) + M1(j,1)) * factor
+                    Mief33(j)        = S21(j,1)                * factor
+                    Mief34(j)        = D21(j,1)                * factor
+                    Mief44(j)        = S21(j,1)                * factor
                     ! Here we use the assumption that the grid is regular.  An adapted
                     ! grid is not possible if it is not symmetric around pi/2.
-                    Mief11(nang-j+1) = (M2(j,2) + M1(j,2)) * factor
-                    Mief12(nang-j+1) = (M2(j,2) - M1(j,2)) * factor
-                    Mief22(nang-j+1) = (M2(j,2) + M1(j,2)) * factor
-                    Mief33(nang-j+1) = (S21(j,2))          * factor
-                    Mief34(nang-j+1) = (-D21(j,2))         * factor
-                    Mief44(nang-j+1) = (S21(j,2))          * factor
+                    Mief11(nang-j+1) = 0.5*(M2(j,2) + M1(j,2)) * factor
+                    Mief12(nang-j+1) = 0.5*(M2(j,2) - M1(j,2)) * factor
+                    Mief22(nang-j+1) = 0.5*(M2(j,2) + M1(j,2)) * factor
+                    Mief33(nang-j+1) = S21(j,2)                * factor
+                    Mief34(nang-j+1) = D21(j,2)                * factor
+                    Mief44(nang-j+1) = S21(j,2)                * factor
                  enddo
               endif    ! (err.eq.1 .or. spheres.eq.1 .or. toolarge.eq.1)
               
@@ -1824,6 +1842,7 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
               e1mie = e1blend(nlam); e2mie = e2blend(nlam)
               call MeerhoffMie(rmie,lmie,e1mie,e2mie,csmie,cemie, &
                    Mief11,Mief12,Mief33,Mief34,nang)
+              Mief34 = - Mief34 ! Flip sign to make sure we follow BH convention
               Mief22 = Mief11; Mief44 = Mief33
               do j=1,nang
                  f11(j) = Mief11(j) * csca; f12(j) = Mief12(j) * csca

@@ -1,6 +1,6 @@
 #+LaTeX: \textheight=650pt
 #+LaTeX: \centerline{\textbf{\Huge OpTool User Guide}}\vspace*{2mm}
-#+LaTeX: \centerline{by Carsten Dominik, Michiel Min, and Ryo Tazaki; October 2026, version 1.10.0}
+#+LaTeX: \centerline{by Carsten Dominik, Michiel Min, and Ryo Tazaki; November 2026, version 2.0}
 
 * Introduction
 
@@ -766,6 +766,31 @@ method. By default, that method checks the current normalization.
 Using an argument ='r'=, ='b'=, ='m'=, or ='h'= will modify the
 normalization.
 
+** Sign convention of the scattering matrix
+:PROPERTIES:
+:CUSTOM_ID: sign-convention
+:END:
+The elements of the scattering matrix follow the definitions of
+Bohren & Huffman (1998), for all computational methods.  In terms of
+the amplitude functions $S_1$ and $S_2$ of that book, and apart from
+the normalization discussed above,
+
+\begin{equation}
+\label{eq:signs}
+F_{33} \propto \mathrm{Re}\left(S_1 S_2^*\right) \quad , \quad
+F_{34} \propto \mathrm{Im}\left(S_2 S_1^*\right) \quad .
+\end{equation}
+
+This is the convention that [[http://www.ita.uni-heidelberg.de/~dullemond/software/radmc-3d/][RADMC-3D]] expects in its input files.  Note
+that other books and codes define $F_{34}$ with the opposite sign.
+
+Up to version 1.10, =optool= wrote $F_{34}$ with the opposite sign
+for all methods except MMF.  In addition, the elements $F_{33}$,
+$F_{34}$, and $F_{44}$ computed with DHS were too small by a factor
+of 2.  Both problems are fixed in version 2.0.  If you have used these
+matrix elements, for example for circular polarization or for
+polarization in multiple scattering, you should redo the computation.
+
 ** Forward-scattering peak
 :PROPERTIES:
 :CUSTOM_ID: forward-scattering-peak
@@ -1019,6 +1044,11 @@ We are indebted to
   =optool2tex=.
 - Thiébaut Schirmer for triggering the addition of a log-normal size
   distribution.
+- Max Michaelis for finding and fixing a bug in the size averages of
+  the (log-)normal size distributions.
+- Austen Fourkas for reporting differences between results on Linux
+  and Mac, which led to a fix of the grain size grid.
+- Lukas Welzel for speeding up multicore runs with dynamic scheduling.
 
 * Bibliography
 #+LATEX: \footnotesize
