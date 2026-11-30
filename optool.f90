@@ -27,7 +27,7 @@ subroutine usage()
   write(stdo,'("")')
   write(stdo,'("===============================================================================")')
   write(stdo,'("optool - dust opacities from the command line")')
-  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 1.9.14")')
+  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 1.10.0")')
   write(stdo,'("")')
   write(stdo,'("-c                        List available materials")')
   write(stdo,'("-c KEY-or-FILE [Mfrac]    Add material with mass fraction. -c may be omitted")')
@@ -43,7 +43,7 @@ subroutine usage()
   write(stdo,'("-chop [NDEG]              Remove NDEG degrees from the forward-scattering peak")')
   write(stdo,'("-o [DIRECTORY]            Output to DIRECTORY instead of current working dir")')
   write(stdo,'("-radmc [LABEL]            Output as RADMC-3D input file")')
-  write(stdo,'("-fits; -print [Var]       Output to FITS file, or to STDOUT")')
+  write(stdo,'("-print [Var]              Output to STDOUT")')
   write(stdo,'("-h [OPT]; -man            Show this msg or help on -OPT; Show the full manual")')
   write(stdo,'("-q; -v; -err              Quiet or more verbose on STDOUT//exit code 1 on fail")')
   write(stdo,'("-xlim XLIM                Switch to Mie for speed at x=XLIM")')
@@ -156,7 +156,6 @@ program optool
   real (kind=dp)  :: lmin,lmax,l1,l2 ! min and max wavelength
 
   logical         :: write_scatter   ! Should the scattering matrix be written?
-  logical         :: write_fits      ! Should a fits file be written?
   logical         :: for_radmc       ! Should the scattering matrix use RADME-3D convention?
 
   integer         :: nm              ! nr of grain materials
@@ -187,7 +186,6 @@ program optool
   logical         :: file_exists     ! return value
 
   ! Store and check for file names
-  character*500   :: fitsfile        ! file name for FITS output
   character*500   :: meanfile        ! file name for mean opacity output
   character*500   :: make_file_path  ! function
   character*50    :: radmclbl = ""   ! file label for RADMC-3D compatible
@@ -238,7 +236,6 @@ program optool
   method         = 'DHS'      ! method to compute the opacities
   fmax           = 0.8_dp     ! maximum volume fraction DHS
   
-  write_fits     = .false.    ! Default is to write ASCII output
   write_scatter  = .false.    ! Default is to not write scattering matrix
   for_radmc      = .false.    ! Default is to use optool conventions.
 
@@ -287,7 +284,7 @@ program optool
         call manual('all'); stop
 
      case('-version')
-        write(stdo,*) "OpTool version 1.9.14, September 2023, (c) C. Dominik, M. Min & R. Tazaki"
+        write(stdo,*) "OpTool version 1.10.0, October 2026, (c) C. Dominik, M. Min & R. Tazaki"
         stop
 
         ! ----------------------------------------------------------------------
@@ -664,7 +661,11 @@ program optool
            endif
         endif
      case('-fits')
-        write_fits = .true.
+        write(stde,*) 'ERROR: FITS output has been removed from optool.'
+        write(stde,*) '       Use the python module instead, for example:'
+        write(stde,*) '         p = optool.particle("optool ... -s")'
+        write(stde,*) '         p.write_fits("dustkappa.fits")'
+        call stoperror
      case('-d')
         split = .true.
         if (arg_is_value(i+1)) then
@@ -746,13 +747,6 @@ program optool
         select case(trim(feature))
         case('multi')
 #ifdef USE_MULTI
-           write(stdo,'(A)') 'True'
-#else
-           write(stdo,'(A)') 'False'
-#endif
-           stop
-        case('fits')
-#ifdef USE_FITSIO
            write(stdo,'(A)') 'True'
 #else
            write(stdo,'(A)') 'False'
@@ -930,19 +924,10 @@ program optool
   endif
 
   ! *** Output files
-#ifndef USE_FITSIO
-  if (write_fits) then
-     write(stde,*) 'ERROR: Support for writing FITS files needs to be compiled in.'
-     write(stde,*) '       If you want FITS output, make sure cfitsio library is installed."'
-     write(stde,*) '       Then recompile with: "make clean", and then "make fitsio=true"'
-     call stoperror
-  endif
-#endif
   if (trim(outdir) .ne. '') then
      call make_directory(outdir)
   endif
   meanfile       = make_file_path(outdir,"dustkapmean.dat")
-  fitsfile       = make_file_path(outdir,"dustkappa.fits")
   sdoutfile      = make_file_path(outdir,"optool_sd.dat")
   lamoutfile     = make_file_path(outdir,"optool_lam.dat")
   mixoutfile     = make_file_path(outdir,"optool_mix.lnk")
@@ -1085,10 +1070,10 @@ program optool
      !$OMP shared(amin,afact,afsub,nsub,apow,amean,asig)               &
      !$OMP shared(fmax,pcore,pmantle)                                  &
      !$OMP shared(lmin,lmax,ndone,na,mat_mfr,mat_rho,mat_nm,nlam,nang) &
-     !$OMP shared(outdir,write_scatter,for_radmc,write_fits,radmclbl)  &
+     !$OMP shared(outdir,write_scatter,for_radmc,radmclbl)             &
      !$OMP shared(quiet,mmf_a0,mmf_struct,mmf_kf,mmfss)                &
      !$OMP shared(stdi,stdo,stde)                                      &
-     !$OMP private(ia,asplit,aminsplit,amaxsplit,label,fitsfile,p)
+     !$OMP private(ia,asplit,aminsplit,amaxsplit,label,p)
      do ia=1,na
 
         ! Allocate the particle structure
@@ -1127,19 +1112,10 @@ program optool
                    ia,asplit,p%scat_ok_lmin
            endif
         endif
-        if (write_fits) then
-#ifdef USE_FITSIO
-           write(fitsfile,'(A,"_",A,".fits")') "dustkappa",trim(label)
-           fitsfile = make_file_path(outdir,fitsfile)
-           call write_fits_file(p,aminsplit,amaxsplit,apow,amean,asig,nsub, &
-                fmax,pcore,pmantle,mat_nm,mat_mfr,mat_rho,fitsfile)
-#endif
-        else
-           if (radmclbl .ne. ' ') label = trim(radmclbl) // "_" // label
-           call write_ascii_file(p,aminsplit,amaxsplit,apow,amean,asig,nsub,lmin,lmax, &
-                fmax,mmf_a0,mmf_struct,pcore,pmantle,mat_mfr,mat_nm, &
-                label,write_scatter,for_radmc,.false.)
-        endif
+        if (radmclbl .ne. ' ') label = trim(radmclbl) // "_" // label
+        call write_ascii_file(p,aminsplit,amaxsplit,apow,amean,asig,nsub,lmin,lmax, &
+             fmax,mmf_a0,mmf_struct,pcore,pmantle,mat_mfr,mat_nm, &
+             label,write_scatter,for_radmc,.false.)
         !$OMP end critical
         do i=1,nlam
            deallocate(p%F(i)%F11,p%F(i)%F12,p%F(i)%F22,p%F(i)%F33,p%F(i)%F34,p%F(i)%F44)
@@ -1174,20 +1150,12 @@ program optool
            write(stde,'("WARNING: opacities OK, but some F_nn,g_asym are set to zero. lam<=",F10.3)') p%scat_ok_lmin
         endif
      endif
-     if (write_fits) then
-#ifdef USE_FITSIO
-        call write_fits_file(p,amin,amax,apow,amean,asig,na, &
-             fmax,pcore,pmantle,mat_nm,mat_mfr,mat_rho,fitsfile)
-#endif
-        continue
+     if (justnum .ne. ' ') then
+        call write_to_stdout(p,justnum,justnum_angle)
      else
-        if (justnum .ne. ' ') then
-           call write_to_stdout(p,justnum,justnum_angle)
-        else
-           call write_ascii_file(p,amin,amax,apow,amean,asig,na,lmin,lmax, &
-                fmax,mmf_a0,mmf_struct,pcore,pmantle,mat_mfr,mat_nm, &
-                radmclbl,write_scatter,for_radmc,.true.)
-        endif
+        call write_ascii_file(p,amin,amax,apow,amean,asig,na,lmin,lmax, &
+             fmax,mmf_a0,mmf_struct,pcore,pmantle,mat_mfr,mat_nm, &
+             radmclbl,write_scatter,for_radmc,.true.)
      endif
 
      ! Deallocate the particle structure
@@ -1367,6 +1335,9 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
      ! Size distribution
      do is=1,ns
         r(is)=10d0**(aminlog + (amaxlog-aminlog)*real(is-1)/real(ns-1))
+        ! Avoid rounding errors at the end points
+        if (is.eq.1)  r(is) = amin
+        if (is.eq.ns) r(is) = amax
         if ((sdkind.eq.'norm') .or. (sdkind.eq.'lgnm')) then
            ! log-normal or normal size distribution
            if (asig .lt. 0.d0) then      ! Normal distribution
@@ -1383,8 +1354,6 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
            ! powerlaw size distribution
            nr(is) = r(is)**(pow+1d0)
         endif
-        ! With -d, each computation is only a piece of the size grid
-        if (r(is).lt.amin .or. r(is).gt.amax) nr(is) = 0.0_dp
         tot=tot+nr(is)*r(is)**3 ! for volume normalization
      enddo
      ! normalize the grain numbers so that the total volume is 1 (atually, 4pi/3)
@@ -1572,7 +1541,7 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   ! ----------------------------------------------------------------------
   if (nf.gt.1 .and. fmax.gt.0.01e0) then
      ! Get the weights for Gauss-Legendre integration
-     call gauleg2(0.01d0,fmax,f(1:nf),wf(1:nf),nf)
+     call gauss_legendre(0.01d0,fmax,f(1:nf),wf(1:nf),nf)
   else if (fmax.eq.0e0) then
      ! Just a compact sphere, weight is 1
      f(1:nf)  = 0d0
@@ -2073,39 +2042,51 @@ subroutine Blender_MG(e1in,e2in,e1in_m,e2in_m,vf_m,e1out,e2out)
   e1out = dreal(sqme); e2out = dimag(sqme)
 end subroutine Blender_MG
 
-subroutine gauleg2(x1,x2,x,w,n)
-  ! Gauss Legendre integration.  From Numerical Recipes
+subroutine gauss_legendre(x1,x2,x,w,n)
+  ! Nodes x and weights w for n-point Gauss-Legendre quadrature on the
+  ! interval [x1,x2].  The nodes are the zeros t of the Legendre
+  ! polynomial P_n, found with Newton's method starting from the
+  ! approximation cos(pi*(i-1/4)/(n+1/2)) (Abramowitz & Stegun 22.16.6).
+  ! The weights are 2/((1-t^2) P_n'(t)^2) (Abramowitz & Stegun 25.4.29).
   use Defs
-  integer n
-  real (kind=dp) x1,x2,x(n),w(n)
-  real (kind=dp) EPS
-  parameter (EPS=3.d-14)
-  integer i,j,m
-  real (kind=dp) p1,p2,p3,pp,xl,xm,z,z1
-  m  = (n+1)/2
-  xm = 0.5d0*(x2+x1)
-  xl = 0.5d0*(x2-x1)
-  do i=1,m
-     z = cos(pi*(i-.25d0)/(n+.5d0))
-1    continue
-     p1 = 1.d0
-     p2 = 0.d0
-     do  j=1,n
-        p3 = p2
-        p2 = p1
-        p1 = ((2.d0*j-1.d0)*z*p2-(j-1.d0)*p3)/j
+  implicit none
+  integer            :: n,i,iter
+  integer, parameter :: maxiter = 100
+  real (kind=dp)     :: x1,x2,x(n),w(n)
+  real (kind=dp)     :: t,dt,pn,dpn,mid,half
+  mid  = 0.5d0*(x2+x1)
+  half = 0.5d0*(x2-x1)
+  ! The nodes are symmetric around zero, so compute only half of them
+  do i=1,(n+1)/2
+     t = cos(pi*(i-0.25d0)/(n+0.5d0))
+     do iter=1,maxiter
+        call legendre(t,pn,dpn)
+        dt = pn/dpn
+        t  = t-dt
+        if (abs(dt) .le. 4d0*epsilon(t)) exit
      enddo
-     pp = n*(z*p1-p2)/(z*z-1.d0)
-     z1 = z
-     z = z1-p1/pp
-     if (abs(z-z1).gt.EPS) goto 1
-     x(i)     = xm-xl*z
-     x(n+1-i) = xm+xl*z
-     w(i)     = 2.d0*xl/((1.d0-z*z)*pp*pp)
+     call legendre(t,pn,dpn)
+     x(i)     = mid-half*t
+     x(n+1-i) = mid+half*t
+     w(i)     = 2d0*half/((1d0-t*t)*dpn*dpn)
      w(n+1-i) = w(i)
   enddo
-  return
-end subroutine gauleg2
+contains
+  subroutine legendre(t,pn,dpn)
+    ! P_n(t) from the recurrence k P_k = (2k-1) t P_{k-1} - (k-1) P_{k-2},
+    ! and the derivative P_n'(t) = n (t P_n - P_{n-1}) / (t^2-1)
+    real (kind=dp) :: t,pn,dpn,pk1,pk2
+    integer        :: k
+    pn  = 1d0
+    pk1 = 0d0
+    do k=1,n
+       pk2 = pk1
+       pk1 = pn
+       pn  = ((2*k-1)*t*pk1-(k-1)*pk2)/k
+    enddo
+    dpn = n*(t*pn-pk1)/(t*t-1d0)
+  end subroutine legendre
+end subroutine gauss_legendre
 
 !!! **** Helper functions and subroutines
 
@@ -2996,152 +2977,6 @@ subroutine write_ascii_file(p,amin,amax,apow,amean,asig,na,lmin,lmax,fmax,a0,str
   endif   ! end if (not scatter)
 end subroutine write_ascii_file
 
-#ifdef USE_FITSIO
-subroutine write_fits_file(p,amin,amax,apow,amean,asig,na, &
-     fmax,pcore,pmantle, &
-     nm,mfrac,rho,fitsfile)
-  ! ----------------------------------------------------------------------
-  ! Routine to write a FITS file with all the information about
-  ! the opacities and scattering properties.
-  ! FIXME: Something goes wrong with the keywords
-  ! ----------------------------------------------------------------------
-  use Defs
-  use IOunits
-  implicit none
-  real (kind=dp) :: amin,amax,apow,amean,asig,fmax,pcore,pmantle
-  real (kind=dp) :: mfrac(nm),rho(nm)
-  logical blend
-  character*6 word
-  character*500 fitsfile
-  type(particle) p
-  integer nm,na,i,j,nm2
-  real (kind=dp),allocatable :: array(:,:,:)
-  real (kind=dp) :: ameans(3)
-
-  integer status,unit,blocksize,bitpix,naxis,naxes(3)
-  integer group,fpixel,nelements
-  logical simple,extend
-  real a0,a1,a2,a3
-
-  call remove_file_if_exists(fitsfile)
-  write(stde,'("Writing full scattering data to file: ",A)') trim(fitsfile)
-
-  status = 0
-  ! Get an unused Logical Unit Number to use to create the FITS file
-  call ftgiou(unit,status)
-  ! Create the new empty FITS file
-  blocksize = 1
-  call ftinit(unit,fitsfile,blocksize,status)
-
-  simple = .true.
-  extend = .true.
-  group  = 1
-  fpixel = 1
-
-  bitpix    = -64
-  naxis     = 2
-  naxes(1)  = nlam
-  naxes(2)  = 4
-  nelements = naxes(1)*naxes(2)
-  allocate(array(nlam,4,1))
-
-  ! Write the required header keywords.
-  call ftphpr(unit,simple,bitpix,naxis,naxes,0,1,extend,status)
-
-  ! Write optional keywords to the header
-
-  call ftpkye(unit,'r_min',real(amin),8,'[micron]',status)
-  call ftpkye(unit,'r_max',real(amax),8,'[micron]',status)
-  call ftpkye(unit,'r_pow',real(apow),8,'',status)
-  call ftpkye(unit,'f_max',real(fmax),8,'',status)
-
-  call sdmeans(amin,amax,apow,amean,asig,ameans)
-  a1 = ameans(1)
-  call ftpkye(unit,'a1',real(a1),8,'[micron]',status)
-  !  call ftpkye(unit,'density',real(rho_av),8,'[g/cm^3]',status)
-
-  call ftpkye(unit,'porosity',real(pcore),8,'[g/cm^3]',status)
-  call ftpkye(unit,'p_mantle',real(pmantle),8,'[g/cm^3]',status)
-
-  do i=1,nm
-     write(word,'("file",i0.2)') i
-     call ftpkys(unit,word,trim(mat_lnk(i)),'',status)
-  enddo
-  do i=1,nm
-     write(word,'("frac",i0.2)') i
-     call ftpkye(unit,word,real(mfrac(i)),8,'[mass fraction]',status)
-  enddo
-  do i=1,nm
-     write(word,'("rho",i0.2)') i
-     call ftpkye(unit,word,real(rho(i)),8,'[g/cm^3]',status)
-  enddo
-
-  call ftpkyj(unit,'n_radii',na,' ',status)
-  call ftpkyj(unit,'n_mat',nm,' ',status)
-
-  !  Write the array to the FITS file.
-
-  ! ----------------------------------------------------------------------
-  ! HDU 0: opacities
-  ! ----------------------------------------------------------------------
-
-  do i=1,nlam
-     array(i,1,1)=lam(i)
-     array(i,2,1)=p%Kext(i)
-     array(i,3,1)=p%Kabs(i)
-     array(i,4,1)=p%Ksca(i)
-  enddo
-
-  call ftpprd(unit,group,fpixel,nelements,array(1:nlam,1:4,1),status)
-
-  deallocate(array)
-
-  ! ----------------------------------------------------------------------
-  ! HDU 1: scattering matrix
-  ! ----------------------------------------------------------------------
-  bitpix    = -64
-  naxis     = 3
-  naxes(1)  = nlam
-  naxes(2)  = 6
-  naxes(3)  = nang
-  nelements = naxes(1)*naxes(2)*naxes(3)
-
-  allocate(array(nlam,6,nang))
-
-  ! create new hdu
-  call ftcrhd(unit, status)
-
-  !  Write the required header keywords.
-  call ftphpr(unit,simple,bitpix,naxis,naxes,0,1,extend,status)
-
-  do i=1,nlam
-     do j=1,nang
-        array(i,1,j) = p%F(i)%F11(j)
-        array(i,2,j) = p%F(i)%F12(j)
-        array(i,3,j) = p%F(i)%F22(j)
-        array(i,4,j) = p%F(i)%F33(j)
-        array(i,5,j) = p%F(i)%F34(j)
-        array(i,6,j) = p%F(i)%F44(j)
-     enddo
-  enddo
-
-  !  Write the array to the FITS file.
-  call ftpprd(unit,group,fpixel,nelements,array,status)
-
-  deallocate(array)
-
-  !  Close the file and free the unit number.
-  call ftclos(unit, status)
-  call ftfiou(unit, status)
-
-  !  Check for any error, and if so print out error messages
-  if (status.gt.0) then
-     print*,'error in export to fits file',status
-  endif
-  return
-end subroutine write_fits_file
-#endif
-
 subroutine sdmeans(a1,a2,p,mn,sig,ameans)
   ! Compute the moments of the size disribution
   ! The results are returned in AMEANS, an array of three: <a>, <a^2>**(1/2), <a^3>**(1/3)
@@ -3150,8 +2985,8 @@ subroutine sdmeans(a1,a2,p,mn,sig,ameans)
   ! p       powerlaw for grain size distribution f(a) ~ a^(-p)
   ! mn      mean size for (log-)normal size distribution f(a) ~ (1/a) exp( ((log a/a0)/sig)**2 )
   ! sig     sigma for (log-)normal size distribution
-  ! If both mn and sig are nonzero and the product is positive, we use
-  ! the log-normal size distribution.  If not, we use the powerlaw.
+  ! If both mn and sig are nonzero, we use the log-normal size distribution
+  ! for sig>0, and the normal one for sig<0.  If not, we use the powerlaw.
   implicit none
   integer, parameter     :: dp = selected_real_kind(P=15)
   integer, parameter     :: ns = 1000
@@ -3171,7 +3006,7 @@ subroutine sdmeans(a1,a2,p,mn,sig,ameans)
         r=10d0**(aminlog + (amaxlog-aminlog)*real(is-1)/real(ns-1))
         if (abs(mn*sig) .gt. 0.d0) then
            ! normal or log-normal size distribution
-           if (sig.gt.0d0) then  ! normal
+           if (sig.lt.0d0) then  ! normal
               expo = 0.5*((r-mn)/sig)**2
            else                  ! log-normal
               expo = 0.5*(alog(r/mn)/sig)**2
