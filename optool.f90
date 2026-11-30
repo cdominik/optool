@@ -2326,7 +2326,7 @@ function string_starts_like_number(s)
   integer i,ic
   logical string_starts_like_number
   character*3 :: s3
-  character*100 :: s
+  character*(*) :: s
   s3 = s
   string_starts_like_number = .false.
   ic = 1
