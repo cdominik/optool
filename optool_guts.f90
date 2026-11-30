@@ -127,7 +127,8 @@ subroutine mie(nparts, develop, delta, cutoff, thmin, thmax, step, &
      outCsca=miec(1)
      outCext=miec(2)
 
-     if (nangle .ge. 1) then
+     if ((develop .eq. 1) .and. (nangle .ge. 1)) then
+        ! The coefficients are only available if they were computed
         cosbar = coefs(1,1,1)/3.D0
      else
         cosbar = 0.D0
