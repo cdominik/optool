@@ -132,7 +132,7 @@ Compute the CDE approximation of small graphite grains.
 See the [[file:UserGuide.pdf][User Guide]] for more information.
 * Important changes
 
-- After release 2.0 (not yet released) ::
+- Release 2.0.1 ::
   - Forward scattering bug fix ::
        To make sure the scattering matrix is normalized, optool
        adjusts the value in the first angular bin, where an unresolved
