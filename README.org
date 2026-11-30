@@ -153,6 +153,16 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
                    aggregate opacities, by optimizing the calculation
                    of Bessel functions.
 
+  - MMF bug fix :: When =-mmf= was given with fewer than two values,
+                   the structure parameter and the fractal prefactor
+                   were not set to their defaults. Builds without
+                   OpenMP happened to work when only the monomer size
+                   was given, but in builds with OpenMP (=make
+                   multi=true=) the results were not reproducible and
+                   could be wrong. If you have used =-mmf= or =-mmf A0=
+                   with a multicore build, please redo those
+                   computations.
+
 - Release 1.10.0 ::
   - Bug fix that changes results: the smallest and largest grain sizes
     of the size grid could be left out of the computation.  Due to
