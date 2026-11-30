@@ -911,6 +911,12 @@ program optool
      write(stde,*) 'ERROR: The number of angles in -s NANG must be even'
      call stoperror
   endif
+  if ((method .eq. 'DHS') .and. (fmax .gt. 0d0) .and. (nang .gt. 2880)) then
+     ! DMiLay has a hard limit of 1440 angles per hemisphere.  Beyond that
+     ! it fails, and every DHS step would silently be replaced by Mie.
+     write(stde,*) 'ERROR: DHS allows at most 2880 angles in -s NANG'
+     call stoperror
+  endif
 
   ! *** Other checks
   if (split .and. blendonly) then
@@ -1722,8 +1728,19 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
                  tot  = tot +  Mief11(j)*sin(pi*(real(j)-0.5d0)/real(nang))
                  tot2 = tot2 + sin(pi*(real(j)-0.5d0)/real(nang))
               enddo
-              Mief11(1) = Mief11(1) + (tot2-tot)/sin(pi*(0.5d0)/real(nang))
-              if (Mief11(1) .lt. 0d0) Mief11(1) = 0d0
+              ! The light we add or remove here is forward scattered. In
+              ! the forward direction, F11=F22=F33=F44 and F12=F34=0, so the
+              ! same correction goes into all four diagonal elements.
+              tot = (tot2-tot)/sin(pi*(0.5d0)/real(nang))
+              if (Mief11(1)+tot .gt. 0d0) then
+                 Mief11(1) = Mief11(1) + tot
+                 Mief22(1) = Mief22(1) + tot
+                 Mief33(1) = Mief33(1) + tot
+                 Mief44(1) = Mief44(1) + tot
+              else
+                 Mief11(1) = 0d0; Mief22(1) = 0d0
+                 Mief33(1) = 0d0; Mief44(1) = 0d0
+              endif
               
               ! Add this contribution with the proper weights
               do j=1,nang
