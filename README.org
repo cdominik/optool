@@ -132,6 +132,23 @@ Compute the CDE approximation of small graphite grains.
 See the [[file:UserGuide.pdf][User Guide]] for more information.
 * Important changes
 
+- After release 2.0 (not yet released) ::
+  - Forward scattering bug fix ::
+       To make sure the scattering matrix is normalized, optool
+       adjusts the value in the first angular bin, where an unresolved
+       forward scattering peak is located. This correction was applied
+       to F11 only. In the forward direction, F11, F22, F33 and F44
+       must be equal, but in the first angular bin they were not: for
+       a broad size distribution, F33/F11 was typically off by some
+       20%, and for single large grains by much more. The correction
+       is now applied to all four elements. F11 itself, the elements
+       F12 and F34, and all other angles are unchanged.
+
+  - Limit on the number of angles ::
+       DHS computations are limited to 2880 scattering angles. With
+       more angles, optool silently returned results for compact
+       spheres (Mie) instead. It now stops with an error message.
+
 - Release 2.0 ::
   - Scattering matrix bug fix ::
        We fixed two bugs with scattering matrix elements. Because of a
