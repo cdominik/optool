@@ -123,6 +123,11 @@ Compute the CDE approximation of small graphite grains.
   =optool2tex=.
 - Thiébaut Schirmer for triggering the addition of a log-normal size
   distribution.
+- Max Michaelis for finding and fixing a bug in the size averages of
+  the (log-)normal size distributions.
+- Austen Fourkas for reporting differences between results on Linux
+  and Mac, which led to a fix of the grain size grid.
+- Lukas Welzel for speeding up multicore runs with dynamic scheduling.
 * User Guide
 See the [[file:UserGuide.pdf][User Guide]] for more information.
 * Important changes
