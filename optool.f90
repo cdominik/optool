@@ -1843,6 +1843,7 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
               e1mie = e1blend(nlam); e2mie = e2blend(nlam)
               call MeerhoffMie(rmie,lmie,e1mie,e2mie,csmie,cemie, &
                    Mief11,Mief12,Mief33,Mief34,nang)
+              Mief34 = - Mief34 ! Flip sign to make sure we follow BH convention
               Mief22 = Mief11; Mief44 = Mief33
               do j=1,nang
                  f11(j) = Mief11(j) * csca; f12(j) = Mief12(j) * csca
