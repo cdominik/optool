@@ -148,10 +148,15 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        and with circular polarization. If you have used optool with
        DHS for this application, you may want to check your results.
 
-  - MMF speedup :: We implemented a very significant speedup of the
-                   Modified Mean Field computation of fractal
-                   aggregate opacities, by optimizing the calculation
-                   of Bessel functions.
+  - Speedups :: The Modified Mean Field computation of fractal
+                aggregate opacities is much faster: the spherical
+                Bessel functions in the structure integration are now
+                computed for all orders in one pass, and the geometric
+                coefficients of the translation matrix are computed
+                once and reused. DHS no longer allocates large work
+                arrays on every call. Multicore runs use dynamic
+                scheduling of the wavelength loop, which makes better
+                use of the available cores (thanks to Lukas Welzel).
 
   - MMF bug fix :: When =-mmf= was given with fewer than two values,
                    the structure parameter and the fractal prefactor
