@@ -364,7 +364,8 @@ subroutine manual(what)
      write(*,'("        Include the scattering matrix in the output. NANG may optionally")')
      write(*,'("        change the number of equally-spaced [angular grid points] to")')
      write(*,'("        cover the range of angles between 0 and 180 degrees.  The")')
-     write(*,'("        default for  NANG  is 180 and should normally be just fine.")')
+     write(*,'("        default for  NANG  is 180 and should normally be just fine.  DHS")')
+     write(*,'("        computations are limited to 2880 angles.")')
      write(*,'("")')
   endif
   if((what.eq.'-d').or.(what.eq.'all')) then
