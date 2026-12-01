@@ -27,7 +27,7 @@ subroutine usage()
   write(stdo,'("")')
   write(stdo,'("===============================================================================")')
   write(stdo,'("optool - dust opacities from the command line")')
-  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 2.0.1")')
+  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 2.0.2")')
   write(stdo,'("")')
   write(stdo,'("-c                        List available materials")')
   write(stdo,'("-c KEY-or-FILE [Mfrac]    Add material with mass fraction. -c may be omitted")')
@@ -284,7 +284,7 @@ program optool
         call manual('all'); stop
 
      case('-version')
-        write(stdo,*) "OpTool version 2.0.1, November 2026, (c) C. Dominik, M. Min & R. Tazaki"
+        write(stdo,*) "OpTool version 2.0.2, December 2026, (c) C. Dominik, M. Min & R. Tazaki"
         stop
 
         ! ----------------------------------------------------------------------
