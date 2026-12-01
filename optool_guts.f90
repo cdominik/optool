@@ -933,7 +933,10 @@ subroutine scatmat( u, wth, m, lambda, idis, &
                 dabs(dble(an(n)*conjg(an(n)) + bn(n)*conjg(bn(n))))
            Cscasum = Cscasum + aux
            Cextsum = Cextsum + (2.D0*n+1.D0)*dble(an(n)+bn(n))
-           if (aux .lt. delta) then
+           ! For very small spheres, already the first term is below delta.
+           ! Use a relative criterion then, to keep the next-order terms
+           ! that determine F34 and the asymmetry parameter.
+           if (aux .lt. delta*min(1.D0,Cscasum)) then
               nstop = n
               goto 53
            endif

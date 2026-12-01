@@ -1856,7 +1856,7 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
               ! Final size, cscat is complete at this point
               ! Compute the scattering matrix deep in the Rayleigh limit
               lmie  = lam(ilam); rmie  = lmie/1d3
-              e1mie = e1blend(nlam); e2mie = e2blend(nlam)
+              e1mie = e1blend(ilam); e2mie = e2blend(ilam)
               call MeerhoffMie(rmie,lmie,e1mie,e2mie,csmie,cemie, &
                    Mief11,Mief12,Mief33,Mief34,nang)
               Mief34 = - Mief34 ! Flip sign to make sure we follow BH convention

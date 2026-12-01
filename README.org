@@ -132,6 +132,21 @@ Compute the CDE approximation of small graphite grains.
 See the [[file:UserGuide.pdf][User Guide]] for more information.
 * Important changes
 
+- After release 2.0.1 (not yet released) ::
+  - Small spheres in Mie computations ::
+       For very small spheres (size parameter below about 0.05), the
+       Mie series was cut off after the first term. This made the
+       asymmetry parameter g about 30% and the matrix element F34
+       about 8% too small. Both are tiny numbers for such grains, and
+       opacities were not affected. This also applies to the
+       scattering matrix used with =-cde=.
+
+  - CDE scattering matrix ::
+       The scattering matrix for =-cde= was computed with the
+       refractive index of the last wavelength in the grid instead of
+       the current wavelength. This only affected F34, which is of
+       order 1e-6 of F11, and the other elements in the fifth digit.
+
 - Release 2.0.1 ::
   - Forward scattering bug fix ::
        To make sure the scattering matrix is normalized, optool
