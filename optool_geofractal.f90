@@ -76,7 +76,7 @@ use types
 implicit none
 integer                 :: iqapp,iqcon,iqcor
 real(kind=dp)           :: PN,k0,df,GS,G
-real(kind=dp)           :: pnth,gth,sigmath,A,sigma
+real(kind=dp)           :: pnth,sigmath,A,sigma
 logical,parameter::debug=.false.
 
 !--------------------------------------------------------------------------------
@@ -258,7 +258,7 @@ end function frad
 subroutine angular_integration(iqcor,x,xmin,df,sang)
 use types; use const
 implicit none
-integer            :: i,j,iqcor
+integer            :: j,iqcor
 integer,parameter  :: nmax_u = 500
 real(kind=dp)      :: x,xmin,df,rho,umin,umax,du,fang,sang
 real(kind=dp)      :: u(1:nmax_u)

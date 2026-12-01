@@ -165,14 +165,11 @@ program optool
   type(particle)  :: p
   integer         :: i,ndone         ! counter
   integer         :: im,ia           ! for material, radius
-  character*1000  :: tmp,value,sub   ! for processing args
+  character*1000  :: tmp,value       ! for processing args
   character*100   :: feature         ! for processing args
 
   ! String scanning functions, mostly used in argument checking
-  logical         :: string_starts_like_number
-  logical         :: string_is_number
   logical         :: string_is_n_numbers
-  integer         :: count_colons
 
   ! Functions to test command line arguments
   logical         :: arg_is_present  ! functions to test arguments
@@ -1267,7 +1264,7 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   integer                        :: iqsca,iqcor,iqgeo,nang2,Smat_nbad
   real (kind=dp)                 :: m_mono,m_agg,V_agg,nmono,Dfrac,kfrac
   real (kind=dp)                 :: cext_mmf,csca_mmf,cabs_mmf,mmf_Gsca,factor
-  real (kind=dp)                 :: deltaphi,atot(4)
+  real (kind=dp)                 :: deltaphi
   real (kind=dp), allocatable    :: Smat_mmf(:,:)
 
   integer ichop
@@ -2262,7 +2259,7 @@ function arg_is_number(i)
   ! a colon-separaged list of several numbers.  This is not
   ! a perfect check, but good enough for this application.
   implicit none
-  integer i,ic
+  integer i
   logical arg_is_number,string_starts_like_number
   character*100 :: value
   call getarg(i,value)
@@ -2284,7 +2281,7 @@ function arg_is_n_numbers(i,n)
   ! list of N numbers.  N may be 1, then there should be
   ! no colons.
   implicit none
-  integer i,ic,n
+  integer i,n
   logical arg_is_n_numbers,string_is_n_numbers
   character*100 :: value
   call getarg(i,value)
@@ -2311,7 +2308,6 @@ end function count_colons
 function string_is_number(s)
   ! Check if string S is a number
   implicit none
-  integer i,ic
   logical string_is_number,string_starts_like_number
   character*(*) :: s
   string_is_number = (string_starts_like_number(s) .and. (verify(trim(s),'-+1234567890eE.').eq.0))
@@ -2321,7 +2317,7 @@ function string_is_n_numbers(s,n)
   ! Check if string S is a colon separated list of N numbers.
   ! N may be 1.
   implicit none
-  integer i,ic,n,count_colons
+  integer n,count_colons
   logical string_is_n_numbers,string_starts_like_number
   character*(*) :: s
   string_is_n_numbers = (string_starts_like_number(s) &
@@ -2340,7 +2336,7 @@ function string_starts_like_number(s)
   ! used as argments for special cases in the command line.
 
   implicit none
-  integer i,ic
+  integer ic
   logical string_starts_like_number
   character*3 :: s3
   character*(*) :: s
@@ -2374,7 +2370,6 @@ subroutine uread(string,var)
   integer iu
   real (kind=dp) :: var
   character*(*)  :: string
-  character*1000 :: tmp
   character*30   :: num,unit
   iu = scan(string,"*/")
   if (iu .eq. 0) then
@@ -3012,7 +3007,7 @@ subroutine sdmeans(a1,a2,p,mn,sig,ameans)
   real (kind=dp) :: a1,a2,p,mn,sig,ameans(3)
   real (kind=dp) :: r,nr,tot(3),totn
   real (kind=dp) :: aminlog,amaxlog,expo,pow
-  integer :: n,is
+  integer :: is
 
   aminlog = log10(a1)
   amaxlog = log10(a2)

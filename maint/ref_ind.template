@@ -15,7 +15,7 @@ subroutine GetAndRegridLNK(input,grid,e1,e2,n,loglog,rho)
   real (kind=dp) :: rho,rho_in
   real (kind=dp) :: slope1,sect1,slope2,sect2,dist,temp
   real (kind=dp) :: lgy11,lgy12,lgy01,lgy02,lgx0,lgx1,lggr
-  integer i,j,n, iup,idown, iostatus, count_numbers, count_data_lines
+  integer i,j,n, iup,idown, count_numbers, count_data_lines
 
   character*100 input
   character*500 line

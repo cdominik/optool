@@ -53,11 +53,9 @@ subroutine mie(nparts, develop, delta, cutoff, thmin, thmax, step, &
   implicit double precision (a-h,o-z)
   implicit integer (i-n)
   parameter ( NDang=6000, NDcoef=6000, NDpart = 4, nrunit=88 )
-  parameter ( NDdis=300 )
   double precision lambda, nr, ni, miec, nwrdis,outCext,outCsca
   integer develop
   double complex m
-  character*60 s1, s2, s3, s4, s5, s6
   character*10 scfile
   dimension F(4,NDang), &
        miec(13),u(NDang),w(NDang),coefs(4,4,0:NDcoef), &
@@ -163,7 +161,6 @@ subroutine anbn( m, x, nmax, psi, chi, d, an, bn )
   !*  Calculate the Mie coefficients an and bn.                           *
   !************************************************************************
   implicit double precision (a-h,o-z)
-  parameter( NDn=10000000 )
   double complex m, zn, znm1, save, perm
   double complex an(nmax), bn(nmax), D(nmax)
   dimension psi(0:nmax), chi(0:nmax)
@@ -1250,7 +1247,7 @@ subroutine DMiLay( rcore, rshell, wvno, rindsh, rindco, mu, &
   double precision  aa, aim, am1im, am1re, are, bb, bim, bm1im, &
        bm1re, bre, cc, cosx1, cosx4, dd, denom, &
        dgqsc, dqext, dqsca, e2y1, &
-       ey1, ey1my4, ey1py4, ey4, fourpi, pinum, &
+       ey1, ey1my4, ey1py4, ey4, pinum, &
        rmm, rx, sinx1, sinx4, toler, x1, x4, &
        xcore, xshell, y1, y4 
   

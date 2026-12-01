@@ -297,7 +297,7 @@ real(kind=dp)::GC,tau
 real(kind=dp),allocatable,dimension(:)::PMN,PMND,LP,DLP
 real(kind=dp),allocatable,dimension(:,:)::AL1N,LN,DLN
 real(kind=dp)::ff,dphic,dphi0
-complex(kind=dp)::sumA,sumB,Sp_tmp
+complex(kind=dp)::sumA,sumB
 complex(kind=dp),allocatable,dimension(:)::an,bn,y,r,Sp
 complex(kind=dp),allocatable,dimension(:,:)::ad,dd,S
 complex(kind=dp),allocatable,dimension(:,:,:)::T
@@ -2204,7 +2204,6 @@ implicit none
 integer::M,n,i,isol
 integer,parameter        :: imax = 100    ! Truncation order of series expansion
 integer,parameter        :: nwarmup = 100 ! Warming-up 
-real(kind=dp),parameter  :: eps=1.0e-30_dp
 real(kind=dp),parameter  :: floorvalue=1.0e-70_dp
 real(kind=dp),parameter  :: ceilingvalue=1.0e70_dp
 real(kind=dp)            :: K0,K1,x,s,Y0,Y1
@@ -2716,10 +2715,8 @@ end subroutine geocross
 subroutine opticslimit(iqcor,lmd,refrel,df,k0,PN,R0,Cext)
 use types; use const; use IOunits
 implicit none
-integer::iqcor,i,nstop,n
-real(kind=dp)::lmd,R0,Rg,x0,sp,xstop,df,k0,PN,k,xg,Cext,sumA,sumB
-complex(kind=dp),allocatable,dimension(:)::an,bn
-complex(kind=dp),allocatable,dimension(:,:)::dd
+integer::iqcor
+real(kind=dp)::lmd,R0,Rg,x0,sp,df,k0,PN,k,xg,Cext
 complex(kind=dp)::refrel
 
 if(iqcor .ne. 1) then
