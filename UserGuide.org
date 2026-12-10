@@ -1,6 +1,6 @@
 #+LaTeX: \textheight=650pt
 #+LaTeX: \centerline{\textbf{\Huge OpTool User Guide}}\vspace*{2mm}
-#+LaTeX: \centerline{by Carsten Dominik, Michiel Min, and Ryo Tazaki; December 2026, version 2.0.2}
+#+LaTeX: \centerline{by Carsten Dominik, Michiel Min, and Ryo Tazaki; December 2026, version 2.1}
 
 * Introduction
 
@@ -407,6 +407,7 @@ troilite \fbox{tro} (Birnstiel+ 2016).
 | fay        | ol-c-mg00   | Fe_{2}SiO_4             | cryst[fn:4] |      4.39 |       *3.0* |         250 | [[https://ui.adsabs.harvard.edu/abs/2001A%26A...378..228F][Fabian+01]]     |              | [[file:lnk_data/ol-c-mg00-Fabian2001.lnk][ol-c-mg00-Fabian2001.lnk]]    |
 |------------+-------------+-------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
 |            | astrosil    | MgFeSiO_4               | mixed       |       3.3 |        6e-5 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/2003ApJ...598.1017D][Draine+03]]     |              | [[file:lnk_data/astrosil-Draine2003.lnk][astrosil-Draine2003.lnk]]     |
+|            | astrodust   | ISM dust model[fn:14]   | mixed       |      2.74 |        1e-4 |         5e4 | [[https://ui.adsabs.harvard.edu/abs/2021ApJ...909...94D][Draine+21]]     | alone, -mie  | [[file:lnk_data/astrodust-Draine2021.lnk][astrodust-Draine2021.lnk]]    |
 |------------+-------------+-------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
 | \fbox{c}   | c-z         | C                       | amorph?     |       1.8 |        0.05 |         1e4 | [[https://ui.adsabs.harvard.edu/abs/1996MNRAS.282.1321Z][Zubko+96]]      |              | [[file:lnk_data/c-z-Zubko1996.lnk][c-z-Zubko1996.lnk]]           |
 |            | c-p         | C                       | amorph      |       1.8 |        0.11 |         800 | [[https://ui.adsabs.harvard.edu/abs/1993A%26A...279..577P][Preibisch+93]]  |              | [[file:lnk_data/c-p-Preibisch1993.lnk][c-p-Preibisch1993.lnk]]       |
@@ -431,6 +432,8 @@ troilite \fbox{tro} (Birnstiel+ 2016).
 |            | ch3oh-a / c | CH_{3}OH ice            | am / cr     | 0.78/1.02 |       *2.0* |        *24* | [[https://ui.adsabs.harvard.edu/abs/2020ApJ...901...52G][Gerakines+20]]  |              | [[file:lnk_data/ch3oh-a-Gerakines2020.lnk][amorph]]/[[file:lnk_data/ch3oh-c-Gerakines2020.lnk][cryst]]                |
 
 [fn:4] See [[#crystalline_mixing][appendix C.1]] about the treatment of crystalline materials.
+
+[fn:14] Not a laboratory material, but a complete grain model. Use it alone and with =-mie=, see [[#astrodust][appendix C.2]].
 
 ** External refractory index files (=lnk= files)
 :PROPERTIES:
@@ -864,6 +867,39 @@ pmix = (px+py+pz)/3.
 #+end_src
 #+latex: \end{small}
 
+** Astrodust
+:PROPERTIES:
+:CUSTOM_ID: astrodust
+:END:
+
+The material =astrodust= is different from all the
+other built-in materials.  It is not a laboratory material, but a
+complete model for the grains in the diffuse ISM (Draine & Hensley
+2021, Hensley & Draine 2023).  Silicates, carbonaceous material,
+oxides and voids are already mixed in, and the dielectric function was
+solved for, so that oblate spheroids with an axis ratio of 1.4:1
+reproduce the observed opacity of the diffuse ISM.  The built-in
+dataset is the one used by the Astrodust+PAH model: porosity P=0.2, no
+metallic iron, density 2.74 g/cm^3 (the 20% vacuum is already part of
+the dielectric function).  It is taken from the [[https://doi.org/10.34770/9ypp-dv78][data release]] of Draine
+& Hensley (2021), which is distributed under the CC BY 4.0 license.
+This has consequences for how the material should be used in =optool=:
+- Use it with =-mie=.  For 0.1\mu{}m grains, the absorption opacity
+  then agrees with the spheroid cross sections tabulated by Draine &
+  Hensley to within about 6% at all wavelengths (the ratio is 0.94
+  beyond 30\mu{}m).  With the default DHS shape distribution
+  (f_max=0.8), the opacity is 10-20% too high between 1 and 8\mu{}m,
+  up to a factor 2.2 too high between 8 and 30\mu{}m, and a factor 2.6
+  too high beyond about 50\mu{}m.
+- Do not add porosity with =-p=.  Draine & Hensley derived a separate
+  dielectric function for each porosity, and applying =-p= is not
+  equivalent: their P=0 dataset with =-p 0.2= ends up as much as a
+  factor 1.7 above the P=0.2 dataset in the far-infrared.
+- Use it alone, do not mix it with other materials, and do not add a
+  mantle.  The same holds for =-mmf= and =-cde=.
+=optool= prints a warning in each of these cases, but will do the
+computation anyway.
+
 ** How to ingest refractive index data for another material
 :PROPERTIES:
 :CUSTOM_ID: ingest
@@ -1058,10 +1094,12 @@ We are indebted to
   /Absorption and Scattering of Light by Small Particles/
 - Draine, B. 2003, ApJ 598, 1017
 - Draine, B. 2003, ApJ 598, 1026
+- Draine, B. and Hensley, B. 2021, ApJ 909, 94
 - Dorschner, J. et al. 1995, A&A 300, 503
 - Fabian, D. et al. 2001, A&A 378, 228
 - Gerakines, P. and Hudson, R. 2020, ApJ 901, 52
 - Henning, Th. and Stognienko, R. 1996, A&A 311,291
+- Hensley, B. and Draine, B. 2023, ApJ 948, 55
 - Hovenier, J., 2004, [[https://ui.adsabs.harvard.edu/abs/2004nsm..rept....1H][Report available on ADS]].
 - Jäger, C. et al. 1998, A&A 339, 904
 - Kitamura, R. et al. 2007, Applied Optics 46,33, p. 8188

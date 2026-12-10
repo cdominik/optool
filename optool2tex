@@ -523,6 +523,16 @@ __DATA__
 
 # Database added on Sun May  9 07:13:04 CEST 2021
 
+key: astrodust
+  ADS-link:    https://ui.adsabs.harvard.edu/abs/2021ApJ...909...94D https://ui.adsabs.harvard.edu/abs/2023ApJ...948...55H
+  BibTeX-key:  2021ApJ...909...94D 2023ApJ...948...55H
+  Class:       ISM dust model
+  Data:        https://doi.org/10.34770/9ypp-dv78  (CC BY 4.0)
+  Formula:     Astrodust
+  Name:        Astrodust
+  Reference:   Draine & Hensley 2021, ApJ 909, 94  (dielectric function)
+  State:       amorphous
+  rho:         2.7360
 key: astrosil
   ADS-link:    https://ui.adsabs.harvard.edu/abs/2003ApJ...598.1017D
   BibTeX-key:  2003ApJ...598.1017D

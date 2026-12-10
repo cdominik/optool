@@ -138,6 +138,12 @@ my $tests = [
    cmd => "./optool -q maint/selftest_data/pyr-mg70-reversed.lnk -a 0.1 1 -nl 50 -s -o $dir",
    glob => "$dir/dustkapscatmat.dat"},
 
+  # Astrodust is a grain model that should be used alone, with -mie
+  {name => 'material-astrodust',
+   prepare => "rm -f $dir/dustkappa.dat",
+   cmd => "./optool astrodust 1 -a 1 -mie -o $dir",
+   glob => "$dir/dustkappa.dat"},
+
   {name => 'material-astrosil',
    prepare => "rm -f $dir/dustkappa.dat",
    cmd => "./optool astrosil 1 -a 1 -dhs -o $dir",

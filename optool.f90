@@ -27,7 +27,7 @@ subroutine usage()
   write(stdo,'("")')
   write(stdo,'("===============================================================================")')
   write(stdo,'("optool - dust opacities from the command line")')
-  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 2.0.2")')
+  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 2.1")')
   write(stdo,'("")')
   write(stdo,'("-c                        List available materials")')
   write(stdo,'("-c KEY-or-FILE [Mfrac]    Add material with mass fraction. -c may be omitted")')
@@ -281,7 +281,7 @@ program optool
         call manual('all'); stop
 
      case('-version')
-        write(stdo,*) "OpTool version 2.0.2, December 2026, (c) C. Dominik, M. Min & R. Tazaki"
+        write(stdo,*) "OpTool version 2.1, December 2026, (c) C. Dominik, M. Min & R. Tazaki"
         stop
 
         ! ----------------------------------------------------------------------
@@ -972,7 +972,41 @@ program optool
         endif
      endif
   enddo
-  
+
+  ! ----------------------------------------------------------------------
+  ! Warn if astrodust is used in a way it was not derived for
+  ! ----------------------------------------------------------------------
+  ! Astrodust (Draine & Hensley 2021) is not a laboratory material, but
+  ! a complete grain model.  The dielectric function was solved for, so
+  ! that 1.4:1 oblate spheroids with 20% porosity reproduce the observed
+  ! opacity of the diffuse ISM.  Compact spheres (-mie) come close to
+  ! that.  Everything else optool can do to a material does not.
+  duml = .false.
+  do il = 1,nm
+     if (trim(mat_lnk(il)) .eq. 'astrodust') duml = .true.
+  enddo
+  if (duml .and. (.not. quiet)) then
+     if ( ((method .eq. 'DHS') .and. (fmax .gt. 0d0)) .or. (method .ne. 'DHS') &
+          .or. (pcore .gt. 0d0) .or. ((mat_nmm .gt. 0) .and. (pmantle .gt. 0d0)) &
+          .or. (nm .gt. 1) ) then
+        write(stde,*) "WARNING: astrodust is a complete grain model, derived for 1.4:1 oblate"
+        write(stde,*) "         spheroids with porosity P=0.2. Use it alone and with -mie. Here:"
+        if ((method .eq. 'DHS') .and. (fmax .gt. 0d0)) &
+             write(stde,*) "         - DHS with fmax>0 is used (the default), instead of -mie"
+        if (method .eq. 'MMF') &
+             write(stde,*) "         - MMF aggregates are used, instead of -mie"
+        if (method .eq. 'CDE') &
+             write(stde,*) "         - CDE is used, instead of -mie"
+        if ((pcore .gt. 0d0) .or. ((mat_nmm .gt. 0) .and. (pmantle .gt. 0d0))) &
+             write(stde,*) "         - porosity is added with -p, the 20% are already included"
+        if (mat_nmc .gt. 1) &
+             write(stde,*) "         - it is mixed with other materials"
+        if (mat_nmm .gt. 0) &
+             write(stde,*) "         - a mantle is present"
+        write(stde,*) "         Opacities will not match the Astrodust model. See the User Guide."
+     endif
+  endif
+
   ! ----------------------------------------------------------------------
   ! Make a logarithmic lambda grid, unless read in from file
   ! ----------------------------------------------------------------------

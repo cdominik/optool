@@ -132,6 +132,23 @@ Compute the CDE approximation of small graphite grains.
 See the [[file:UserGuide.pdf][User Guide]] for more information.
 * Important changes
 
+- Release 2.1 ::
+  - New built-in material: Astrodust ::
+       The key =astrodust= gives access to the "Astrodust" dielectric
+       function of Draine & Hensley (2021, ApJ 909, 94), in the
+       version used by the Astrodust+PAH model of Hensley & Draine
+       (2023, ApJ 948, 55): porosity 0.2, no metallic iron, derived
+       for 1.4:1 oblate spheroids.  The data are from
+       doi:10.34770/9ypp-dv78 (CC BY 4.0).  Astrodust is not a
+       laboratory material, but a complete grain model for the
+       diffuse ISM.  It should be used alone and with =-mie=, which
+       reproduces the absorption opacity of the Astrodust spheroids
+       to within about 6%.  With the default DHS shapes, the opacity
+       is up to a factor 2.6 too high in the far-infrared.  optool
+       prints a warning when =astrodust= is used with DHS, MMF or
+       CDE, with porosity, or together with other materials.  See
+       the User Guide for details.
+
 - Release 2.0.2 ::
   - Small spheres in Mie computations ::
        For very small spheres (size parameter below about 0.05), the
