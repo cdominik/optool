@@ -42,6 +42,31 @@ LPMNS, LPN, CHGM, GAMMA
    They have given permission to incorporate these routines into a
    user program provided that the copyright is acknowledged.
 
+T-matrix code (optool_tmatrix.f, optool_tmatrix.par)
+====================================================
+
+   The T-matrix code for particles in a fixed orientation was written
+   by M. I. Mishchenko, see
+     Mishchenko, M. I. and Travis, L. D., JQSRT 60, 309 (1998)
+     Mishchenko, M. I., Applied Optics 39, 1026 (2000)
+   The files in optool are taken from the pytmatrix package by Jussi
+   Leinonen (https://github.com/jleinonen/pytmatrix), which is
+   distributed under the MIT license, Copyright (c) 2013-2023.  The
+   header of that version states: "The requirement of non-profit use
+   only has been dropped from this code with the permission of
+   M. I. Mishchenko; thus the license has been made open source
+   compatible."  The changes made for optool are listed at the top of
+   optool_tmatrix.f.  The authors ask that publications using the
+   code cite the papers listed in its header.
+
+LAPACK (optool_lapack.f)
+========================
+
+   The matrix inversion in the T-matrix code uses routines from
+   LAPACK version 3.0 and from the BLAS (Univ. of Tennessee, Univ. of
+   California Berkeley, NAG Ltd., Courant Institute, Argonne National
+   Lab, and Rice University), as distributed with the T-matrix code.
+
 Numerical Recipes
 =================
 

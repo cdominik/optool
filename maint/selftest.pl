@@ -132,6 +132,18 @@ my $tests = [
    cmd => "./optool pyr 1 -q -a 1 3 3.5 4 -mmf -l 30 3000 10 -s -o $dir",
    glob => "$dir/dustkapscatmat.dat"},
 
+  # Spheroids. The first test is the shape astrodust was derived for,
+  # the second one a size distribution of prolate grains
+  {name => 'spheroid-astrodust',
+   prepare => "rm -f $dir/dustkapscatmat.dat",
+   cmd => "./optool -q astrodust 1 -a 0.1 -spheroid 1.4 -nl 60 -s -o $dir",
+   glob => "$dir/dustkapscatmat.dat"},
+
+  {name => 'spheroid-prolate',
+   prepare => "rm -f $dir/dustkapscatmat.dat",
+   cmd => "./optool -q pyr-mg70 0.87 c-z 0.13 -p 0.25 -a 0.05 30 3.5 20 -spheroid 0.5 -nl 30 -s -o $dir",
+   glob => "$dir/dustkapscatmat.dat"},
+
   # An lnk file with decreasing wavelengths must be reversed correctly
   {name => 'lnk-reversed',
    prepare => "rm -f $dir/dustkapscatmat.dat",

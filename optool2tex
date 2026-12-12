@@ -79,7 +79,7 @@ if (($#ARGV == 0) and ($ARGV[0]=~/^--?set$/)) {
 # Default values
 # ----------------------------------------------------------------------
 $i=0;$nm=-1;
-$method='dhs';$fmax=.8;$a0=.1;$shape=.2;
+$method='dhs';$fmax=.8;$a0=.1;$shape=.2;$ba=1;
 $particle="particle";$particles="particles";
 $grain="grain";$grains="grains";
 $amin=0.05;$amax=3000;$apow=3.5;$nsub=5;
@@ -113,6 +113,10 @@ while (@ARGV) {
       $particle = 'monomer';$particles='monomers';
       $grain = 'aggregate';$grains = 'aggregates';
       if (&n) {$a0=&fs;if (&n) {$shape=&fs; if (&n) {$kf=&fs}}}}}
+
+  elsif (/^-spheroid$/) {
+    # Spheroids, with axis ratio b/a
+    $method = 'spheroid'; $ba = &fs}
 
   elsif (/^-a$/) {
     # Grain size distribution
@@ -228,6 +232,16 @@ distribution to compute the opacity of each grain. In
 particular, it uses the Distribution of Hollow Spheres
 \\citep[DHS,][]{2005A&A...432..909M} method with a maximum
 vacuum volume fraction of \$f_{\\rm max}=$fmax\$.\n";
+} elsif ($method eq 'spheroid') {
+  $shapename = $ba > 1 ? "oblate" : "prolate";
+  print OUT "We assume that the grains are randomly oriented
+$shapename spheroids with an axis ratio of \$b/a=$ba\$, where \$a\$ is
+the symmetry axis.  Opacities and scattering matrix are computed
+with the T-matrix method
+\\citep{1998JQSRT..60..309M,2000ApOpt..39.1026M} for size
+parameters \$x<10\$. Larger grains are approximated by spheres
+with the same volume, with cross sections scaled by the ratio
+of the surface areas.\n";
 } elsif (($method eq 'mmf') or ($method eq 'mmfss')) {
   if ($shape > 1) {
     $shapetype = "fractal dimension";

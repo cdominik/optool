@@ -1,0 +1,9 @@
+!   Array sizes for the T-matrix code in optool_tmatrix.f.  This file is
+!   also included by optool_spheroid.f90.  It therefore has to be valid
+!   in fixed and in free source form, which means no continuation lines
+!   and comments that start with an exclamation mark.  The values are
+!   those of the file ampld.par.f in pytmatrix.  NPN1 and NPN4 limit
+!   the expansion order, NPNG1 the number of quadrature points.
+      PARAMETER (NPN1=100, NPNG1=500, NPNG2=2*NPNG1, NPN2=2*NPN1)
+      PARAMETER (NPL=NPN2+1, NPN3=NPN1+1)
+      PARAMETER (NPN4=NPN1, NPN5=2*NPN4, NPN6=NPN4+1)

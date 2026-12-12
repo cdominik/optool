@@ -63,8 +63,17 @@ ifeq ($(shell uname),Darwin)
   LDFLAGS = $(FLAG_ALL) $(FLAG_MAC) $(FLAG_IO) $(FLAG_MULTI) $(FLAG_COMP)
 endif
 
+# The T-matrix code (and the LAPACK routines it uses) keeps its data in
+# COMMON blocks and in large local arrays, so it is not thread-safe.
+# We compile it without OpenMP, which keeps these arrays off the stack,
+# and optool calls it only inside a critical region.  The debugging
+# flags are left out as well, and warnings are turned off: this is
+# well-tested code in an old dialect, which we do not want to change.
+FFLAGS_TMATRIX = $(filter-out $(MULTICORE) $(DEBUGGING),$(LDFLAGS)) -w
+
 # Object files to link
-OBJS	= optool.o optool_guts.o optool_manual.o optool_refind.o optool_fractal.o optool_geofractal.o
+OBJS	= optool.o optool_guts.o optool_manual.o optool_refind.o optool_fractal.o optool_geofractal.o optool_spheroid.o \
+	  optool_tmatrix.o optool_lapack.o
 
 # Program name and install location
 
@@ -128,6 +137,14 @@ release:;	make clean
 
 .f90.o:
 	$(FC) $(LDFLAGS) -c $<
+
+optool_tmatrix.o: optool_tmatrix.f optool_tmatrix.par
+	$(FC) $(FFLAGS_TMATRIX) -c $<
+
+optool_lapack.o: optool_lapack.f
+	$(FC) $(FFLAGS_TMATRIX) -c $<
+
+optool_spheroid.o: optool_spheroid.f90 optool_tmatrix.par
 
 $(PROGRAM):     $(OBJS)
 		$(LINKER) $(LDFLAGS) $(OBJS) $(LIBS) -o $(PROGRAM)

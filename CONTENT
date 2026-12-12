@@ -16,6 +16,10 @@ optool.f90              Main code file for optool
 optool_guts.f90         Code that does the grunt work for computing opacities
 optool_fractal.f90      Code implementing modified mean field theory
 optool_geofractal.f90   Code computing geometric aggregate cross sections
+optool_spheroid.f90     Code computing opacities of randomly oriented spheroids
+optool_tmatrix.f        T-matrix code by M. Mishchenko, from pytmatrix
+optool_tmatrix.par      Array sizes for the T-matrix code
+optool_lapack.f         LAPACK routines needed by the T-matrix code
 optool_manual.f90       The Manual extracted from UserGuide.org, baked into f90
 optool_refind.f90       Refractive index data as fortran code
 optool                  Binary program, only present after running "make"

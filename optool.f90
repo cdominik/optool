@@ -35,6 +35,7 @@ subroutine usage()
   write(stdo,'("-p POROSITY [PMANTLE]     Set porosity, possibly different for core and mantle")')
   write(stdo,'("-dhs [FMAX]               Maximum volume fraction of vacuum in DHS computation")')
   write(stdo,'("-mmf [A0 [DF-or-FILL]]    Use MMF with monomer size A0 and fractal dim or fill")')
+  write(stdo,'("-spheroid B/A             Spheroids with axis ratio B/A, >1 oblate, <1 prolate")')
   write(stdo,'("-a AMIN [AMAX [SD [NA]]]  Grain size [micron] dist. SD=P (>PL) or M:S (>log-n)")')
   write(stdo,'("-l LMIN [LMAX [NLAM]]     Set up wavelength grid  (units for a and l: microns)")')
   write(stdo,'("-a FILE; -l FILE          Read size distribution or lambda grid from a file")')
@@ -91,6 +92,11 @@ module Defs
   ! ----------------------------------------------------------------------
   real (kind=dp) :: xlim     = 1d8 ! size parameter to switch to Mie for speed
   real (kind=dp) :: xlim_dhs = 1d4 ! size parameter limit in DHS for stability
+  real (kind=dp) :: xlim_sph = 1d1 ! size parameter limit for T-matrix with spheroids
+  ! ----------------------------------------------------------------------
+  ! Shape of spheroidal grains
+  ! ----------------------------------------------------------------------
+  real (kind=dp) :: sph_ba   = 1d0 ! axis ratio b/a, a is the symmetry axis
   ! ----------------------------------------------------------------------
   ! Material properties
   ! ----------------------------------------------------------------------
@@ -134,7 +140,7 @@ module Defs
   character*500                  :: lamoutfile = ''! Wavelengths file
   character*500                  :: mixoutfile = ''! Mixed lnk file
   real (kind=dp)                 :: ameans_file(3) ! for size means from file
-  character*3                    :: method         ! DHS or MMF
+  character*3                    :: method         ! DHS, MMF, CDE, or SPH
   character*4                    :: sdkind         ! apow, lgnm, norm, or file
   character*1                    :: justnum = ' '  ! What to print to STDOUT
 end module Defs
@@ -152,6 +158,7 @@ program optool
   real (kind=dp)  :: fmax            ! maximum fraction of vaccum for DHS
   real (kind=dp)  :: pcore, pmantle  ! porosity for core and mantle
   logical         :: p_is_set        ! Porosity has been set
+  integer         :: nmethod         ! number of method switches given
 
   real (kind=dp)  :: lmin,lmax,l1,l2 ! min and max wavelength
 
@@ -231,6 +238,7 @@ program optool
   nmant          = 0          ! number of mantle materials - zero to start with
 
   method         = 'DHS'      ! method to compute the opacities
+  nmethod        = 0          ! number of method switches on the command line
   fmax           = 0.8_dp     ! maximum volume fraction DHS
   
   write_scatter  = .false.    ! Default is to not write scattering matrix
@@ -531,7 +539,7 @@ program optool
         i = i+1; call getarg(i,value); read(value,*) nlam
 
         ! ----------------------------------------------------------------------
-        ! Grain geometry, including method DHS versus MMF
+        ! Grain geometry, including the method: DHS, MMF, CDE, or spheroids
         ! ----------------------------------------------------------------------
      case('-p','-porosity')
         i = i+1;  call getarg(i,value); read(value,*) pcore
@@ -542,7 +550,7 @@ program optool
         endif
         p_is_set = .true.
      case('-dhs','-fmax','-mie')
-        method = 'DHS'
+        method = 'DHS'; nmethod = nmethod+1
         if (tmp.eq.'-mie') then
            fmax = 0.
         else if (arg_is_1_number(i+1)) then
@@ -564,8 +572,15 @@ program optool
            write(stde,*) "ERROR: -xlim_dhs needs a numeric value"
            call stoperror
         endif
+     case('-xlim_sph')
+        if (arg_is_1_number(i+1)) then
+           i = i+1; call getarg(i,value); read(value,*) xlim_sph
+        else
+           write(stde,*) "ERROR: -xlim_sph needs a numeric value"
+           call stoperror
+        endif
      case('-mmf','-mmfss')
-        method = 'MMF'
+        method = 'MMF'; nmethod = nmethod+1
         if (tmp.eq.'-mmfss') then
            ! FIXME: Should this be wrapped into a test for -q ?
            write(stde,*) "WARNING: We will use the assumption of single scattering to compute the"
@@ -587,7 +602,15 @@ program optool
            endif
         endif
      case('-cde')
-        method = 'CDE'
+        method = 'CDE'; nmethod = nmethod+1
+     case('-spheroid')
+        method = 'SPH'; nmethod = nmethod+1
+        if (arg_is_1_number(i+1)) then
+           i = i+1; call getarg(i,value); read(value,*) sph_ba
+        else
+           write(stde,*) "ERROR: -spheroid needs the axis ratio b/a as a value"
+           call stoperror
+        endif
 
         ! ----------------------------------------------------------------------
         ! Various other switches
@@ -895,11 +918,26 @@ program optool
      endif
   endif
 
+  ! *** Method
+  if (nmethod .gt. 1) then
+     write(stde,*) "ERROR: More than one of -dhs, -mie, -mmf, -cde, -spheroid was given."
+     write(stde,*) "       These methods cannot be combined."
+     call stoperror
+  endif
+
   ! *** CDE
   if (method .eq. 'CDE') then
      if (lmin .le. 2.d0*pi*amax) then
         write(stde,'("WARNING: CDE requires Rayleigh limit, but 2 pi a_max/lambda_min =",1p,e8.1)') &
              2.d0*pi*amax/lmin
+     endif
+  endif
+
+  ! *** Spheroids
+  if (method .eq. 'SPH') then
+     if (sph_ba .le. 0d0) then
+        write(stde,*) 'ERROR: The axis ratio of a spheroid must be positive'
+        call stoperror
      endif
   endif
 
@@ -979,24 +1017,30 @@ program optool
   ! Astrodust (Draine & Hensley 2021) is not a laboratory material, but
   ! a complete grain model.  The dielectric function was solved for, so
   ! that 1.4:1 oblate spheroids with 20% porosity reproduce the observed
-  ! opacity of the diffuse ISM.  Compact spheres (-mie) come close to
-  ! that.  Everything else optool can do to a material does not.
+  ! opacity of the diffuse ISM.  That is -spheroid 1.4, and compact
+  ! spheres (-mie) come close to it.  Everything else optool can do to
+  ! a material does not.
   duml = .false.
   do il = 1,nm
      if (trim(mat_lnk(il)) .eq. 'astrodust') duml = .true.
   enddo
   if (duml .and. (.not. quiet)) then
-     if ( ((method .eq. 'DHS') .and. (fmax .gt. 0d0)) .or. (method .ne. 'DHS') &
+     if ( ((method .eq. 'DHS') .and. (fmax .gt. 0d0)) &
+          .or. (method .eq. 'MMF') .or. (method .eq. 'CDE') &
+          .or. ((method .eq. 'SPH') .and. (abs(sph_ba-1.4d0) .gt. 1d-3)) &
           .or. (pcore .gt. 0d0) .or. ((mat_nmm .gt. 0) .and. (pmantle .gt. 0d0)) &
           .or. (nm .gt. 1) ) then
         write(stde,*) "WARNING: astrodust is a complete grain model, derived for 1.4:1 oblate"
-        write(stde,*) "         spheroids with porosity P=0.2. Use it alone and with -mie. Here:"
+        write(stde,*) "         spheroids with porosity P=0.2. Use it alone, and with -spheroid 1.4"
+        write(stde,*) "         or -mie. Here:"
         if ((method .eq. 'DHS') .and. (fmax .gt. 0d0)) &
-             write(stde,*) "         - DHS with fmax>0 is used (the default), instead of -mie"
+             write(stde,*) "         - DHS with fmax>0 is used (the default)"
         if (method .eq. 'MMF') &
-             write(stde,*) "         - MMF aggregates are used, instead of -mie"
+             write(stde,*) "         - MMF aggregates are used"
         if (method .eq. 'CDE') &
-             write(stde,*) "         - CDE is used, instead of -mie"
+             write(stde,*) "         - CDE is used"
+        if (method .eq. 'SPH') &
+             write(stde,*) "         - spheroids with an axis ratio different from 1.4 are used"
         if ((pcore .gt. 0d0) .or. ((mat_nmm .gt. 0) .and. (pmantle .gt. 0d0))) &
              write(stde,*) "         - porosity is added with -p, the 20% are already included"
         if (mat_nmc .gt. 1) &
@@ -1609,7 +1653,7 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   !$OMP shared(split,progress,ndone,nang,chopangle)                       &
   !$OMP shared(quiet,debug,verbose)                                       &
   !$OMP shared(qabsdqext_min)                                             &
-  !$OMP shared(xlim,xlim_dhs)                                             &
+  !$OMP shared(xlim,xlim_dhs,sph_ba)                                      &
   !$OMP shared(stde,stdo,stdi)                                            &
   !$OMP private(r1,is,if,rcore,rad,ichop)                                 &
   !$OMP private(csca,cabs,cext,mass,vol)                                  &
@@ -1898,6 +1942,32 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
                  f34(j) = Mief34(j) * csca; f44(j) = Mief44(j) * csca
               enddo
            endif
+
+        else if (method .eq. 'SPH') then
+
+           V     = 4d0*pi*r1**3/3d0   ! r1 is the radius of the sphere with the same volume
+           m     = dcmplx(e1blend(ilam),e2blend(ilam))
+           call spheroid(r1,lam(ilam),m,sph_ba,cemie,csmie, &
+                Mief11,Mief12,Mief22,Mief33,Mief34,Mief44,nang)
+           camie = cemie-csmie
+           if (camie .lt. cemie*qabsdqext_min) then
+              ! Catches the case when there is no absorption
+              camie = cemie*1d-4
+              cemie = camie+csmie
+           endif
+           do j=1,nang
+              f11(j) = f11(j) + nr(is)*Mief11(j)*csmie
+              f12(j) = f12(j) + nr(is)*Mief12(j)*csmie
+              f22(j) = f22(j) + nr(is)*Mief22(j)*csmie
+              f33(j) = f33(j) + nr(is)*Mief33(j)*csmie
+              f34(j) = f34(j) + nr(is)*Mief34(j)*csmie
+              f44(j) = f44(j) + nr(is)*Mief44(j)*csmie
+           enddo
+           cext = cext + nr(is)*cemie
+           csca = csca + nr(is)*csmie
+           cabs = cabs + nr(is)*camie
+           mass = mass + nr(is)*rho_av*V
+           vol  = vol  + nr(is)*V
 
         else
 
@@ -2782,6 +2852,8 @@ subroutine write_header (unit,cc,amin,amax,apow,amean,asig,na,lmin,lmax, &
      write(unit,'(A," Method:   ",A3,"  a0=",f7.3,"  Struct=",f7.3,A20)') cc,method,a0,struct,trim(sstruct)
   else if (method .eq. 'CDE') then
      write(unit,'(A," Method:   ",A3)') cc,method
+  else if (method .eq. 'SPH') then
+     write(unit,'(A," Method:   ",A3,"  b/a=",f8.3)') cc,method,sph_ba
   else
      write(unit,'(A," Method:   ",A3,"  fmax=",f7.3)') cc,method,fmax
   endif
