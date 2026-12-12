@@ -1,0 +1,235 @@
+#+TITLE: Transfer note: a spheroid method for optool
+#+OPTIONS: num:nil toc:nil
+
+This note summarizes a discussion (December 2026, with Claude Code) about
+adding a spheroid shape model to optool.  Nothing is implemented yet.
+The branch =tmatrix-spheroids= contains only this note on top of
+release 2.1.  Delete the note before merging anything.
+
+* Why
+
+- Astrodust (Draine & Hensley 2021, built in since 2.1 as =astrodust=)
+  is not a material but a grain model: the dielectric function was
+  solved so that 1.4:1 oblate spheroids with porosity 0.2 reproduce the
+  observed diffuse-ISM opacity.  optool can only do spheres (Mie), DHS,
+  MMF and CDE, so it cannot use the file with the shape it was made for.
+- More generally, spheroids would be another way to get shape effects
+  for any material: one physically interpretable parameter (axis
+  ratio), a link to polarization by aligned grains, and results that
+  can be compared with spheroid calculations in the literature.
+- Note the difference to laboratory constants that were derived from
+  powder measurements with an assumed grain shape: those are estimates
+  of the bulk material constants, and using them with any shape model
+  is legitimate.  The restriction is specific to Astrodust-like
+  "effective" constants.
+
+* What was measured
+
+Comparison of optool against the tabulated DH21 spheroid cross sections
+(=q_DH21Ad_P0.20_Fe0.00_1.400.dat.gz= from doi:10.34770/9ypp-dv78),
+single sizes a_eff = 0.01, 0.1, 1.0 micron, on the DH21 wavelength grid
+(0.0912 micron - 3.98 cm, 1129 points; =-l 0.0912 39810 1129=
+reproduces it).  DH21 value = mean of the three tabulated orientations,
+kappa = 3 Q / (4 a_eff rho), rho = 3.42*(1-0.2) = 2.736 g/cm^3.  The
+mean of three orientations is the exact random-orientation average only
+for grains small compared to the wavelength.
+
+Ratio kappa_abs(optool) / kappa_abs(DH21):
+
+| wavelength    | -mie      | DHS fmax=0.8 (a=0.1) | equivalent sphere + -mie |
+|---------------+-----------+----------------------+--------------------------|
+| 0.09 - 1 um   | 0.96-1.04 | 0.86-1.45            | 0.96-1.05                |
+| 1 - 8 um      | 0.97-1.05 | 1.12-1.20            | 1.000-1.002 (a<=0.1)     |
+| 8 - 30 um     | 0.94-1.00 | 1.06-2.18            | 1.000-1.004              |
+| 30 um - 4 cm  | 0.94      | 2.2-2.7              | 1.000-1.004              |
+
+- Plain Mie is within about 6% everywhere, constant 0.94 in the far-IR.
+- DHS double-counts the shape effect, up to 2.6x in the submm.
+- Adding porosity is also inconsistent: the DH21 P=0 file with =-p 0.2=
+  is up to 1.7x above the P=0.20 file in the far-IR, because DH21 refit
+  the dielectric function for each porosity.  (In the UV/optical the
+  P=0 and P=0.2 files do behave like one solid plus vacuum.)
+- Scattering: Mie is within a few percent except up to ~15-20% for the
+  1 micron grain at wavelengths near 1 micron (where the three-
+  orientation mean is least reliable).
+
+* The equivalent-sphere trick (tested, cheap)
+
+For a grain small compared to the wavelength, the randomly oriented
+spheroid has the volume-normalized polarizability
+
+  A = (1/3) * sum_j (eps-1) / (1 + L_j (eps-1)),   j = 1,2,3
+
+with depolarization factors L_j.  For an oblate spheroid with axis
+ratio b/a > 1 (a = symmetry axis):
+
+  e   = sqrt(1 - (a/b)^2)
+  L_a = (1/e^2) * (1 - sqrt(1-e^2)/e * asin(e))     (symmetry axis)
+  L_b = (1 - L_a)/2                                 (twice)
+
+(b/a = 1.4 gives L_a = 0.42634, L_b = 0.28683.)  A sphere has
+A = 3(eps-1)/(eps+2).  Solving for the dielectric function eps' of the
+sphere with the same polarizability:
+
+  eps' = (3 + 2A) / (3 - A),     m' = sqrt(eps')
+
+Im(eps') >= 0 whenever Im(A) >= 0, so the result is a passive medium.
+Mie with m' then reproduces the spheroid absorption exactly in the
+small-grain limit (see table above: the 6% far-IR offset disappears).
+Small-grain scattering goes from 0.94 to 0.98; it cannot become exact,
+because scattering needs <|alpha|^2>, not |<alpha>|^2.
+
+Script used (reads an optool lnk file, writes the equivalent-sphere lnk):
+
+#+begin_src python
+import cmath, math, sys
+src, out, ba = sys.argv[1], sys.argv[2], float(sys.argv[3])   # ba > 1: oblate
+L = [l for l in open(src) if not l.startswith('#')]
+e = math.sqrt(1 - 1/ba**2)
+La = (1/e**2) * (1 - math.sqrt(1-e**2)/e * math.asin(e))
+Lb = (1 - La)/2
+res = [L[0]]                                  # "nlam rho" line
+for l in L[1:]:
+    lam, n, k = map(float, l.split())
+    eps = complex(n, k)**2
+    A = ((eps-1)/(1+La*(eps-1)) + 2*(eps-1)/(1+Lb*(eps-1))) / 3
+    m = cmath.sqrt((3+2*A)/(3-A))
+    assert m.imag >= 0
+    res.append(f"{lam:14.7e} {m.real:17.10e} {m.imag:12.4e}\n")
+open(out, 'w').writelines(res)
+#+end_src
+
+Limits, all untested:
+- Only checked for Astrodust at b/a = 1.4.
+- For grains comparable to or larger than the wavelength it neither
+  helped nor hurt in this test; for elongated shapes or strong narrow
+  bands it may degrade.
+- For highly conducting materials A can exceed 3, and eps' becomes
+  metal-like (negative real part).  Correct for small grains by
+  construction, not to be trusted for large ones without a reference
+  calculation.
+- A single axis ratio splits strong resonances (crystalline silicates,
+  SiC) into two peaks.  A realistic option needs a distribution of
+  axis ratios.
+
+* Proposed plan
+
+** Stage 1: equivalent-sphere option
+An option like =-spheroid b/a= that transforms the refractive index
+per wavelength (after mixing) and then runs the existing Mie code.
+Cost = Mie.  Prolate shapes need the prolate depolarization factors.
+Possibly accept a range/distribution of axis ratios.
+
+** Stage 2: real spheroid solver for intermediate size parameter
+Split by x = 2 pi a / lambda:
+- x < ~0.1-0.3: analytic small-particle spheroid formula (exact, free).
+- intermediate x: T-matrix for randomly oriented spheroids.
+- large x: fall back to the equal-volume sphere, with a surface-area
+  correction in the geometric limit.  This fallback is required:
+  optool's default grids reach x of many thousands.
+
+** Stage 3 (only if polarization is a goal)
+Orientation-resolved cross sections for aligned grains.  Needs a new
+output format.  This is where a spheroid solver gives something spheres
+cannot; for plain random-orientation opacities stage 1 already removes
+most of the difference (a 1.4:1 spheroid differs from a sphere by a few
+percent).
+
+* How slow would T-matrix be (estimates, NOT benchmarked)
+
+Cost grows roughly as x^4 (Mie: x).  Order of magnitude, single core:
+
+| x    | T-matrix                         | Mie            |
+|------+----------------------------------+----------------|
+| ~1   | milliseconds                     | microseconds   |
+| ~10  | 0.01 - 0.1 s                     | < 1 ms         |
+| ~30  | ~1 s to a few s                  | ~1 ms          |
+| ~100 | minutes, if it converges at all  | a few ms       |
+
+- The GISS page says the extended-precision versions are 5-8 times
+  slower and reach 2-3 times larger particles.
+- ISM-type sizes (a <= 0.5 micron, lambda >= 0.1 micron): seconds to a
+  minute per run.
+- Disk-type grid (~70 sizes 0.05 micron - 3 mm, 300 wavelengths):
+  about a third of the pairs have 0.2 < x < 50; tens of minutes on one
+  core, a few minutes with the wavelength loop in parallel.  Capping at
+  x = 20 instead of 50 saves an order of magnitude.
+- Elongated shapes and high refractive index (n approaches 3 in the
+  far-IR for silicates) need higher order and fail earlier.
+- Nothing can be reused between wavelengths, because m changes.
+
+First thing to do on the new machine: download a T-matrix code, compile
+it, and time it for the astrodust index at b/a = 1.4 over a range of x.
+
+* Codes and licenses (checked 2026-12-11)
+
+optool is MIT and already bundles third-party Fortran under
+"free if the copyright is acknowledged" terms (Zhang & Jin routines in
+=optool_fractal.f90=).
+
+- Mishchenko's T-matrix codes (Fortran 77, NASA GISS), fixed and random
+  orientation, rotationally symmetric particles.
+  https://www.giss.nasa.gov/staff/mmishchenko/tmatrix/
+  The original terms had a non-profit-use-only requirement (not MIT
+  compatible).  The copy in pytmatrix (MIT, github jleinonen/pytmatrix,
+  =pytmatrix/fortran_tm/ampld.lp.f=) says in its header: "The
+  requirement of non-profit use only has been dropped from this code
+  with the permission of M. I. Mishchenko; thus the license has been
+  made open source compatible."  Remaining request: acknowledge the
+  code and cite the references.
+  - Read directly only for the fixed-orientation code =ampld.lp.f=.
+  - For the random-orientation code =tmd.lp.f= a search result reports
+    the same note in the NASA OceanColor copy
+    (https://oceancolor.gsfc.nasa.gov/docs/ocssw/tm__tmd_8lp_8f_source.html);
+    not read directly.  CHECK the header of the exact file before use.
+  - Mishchenko died in 2020; consider asking Jussi Leinonen whether the
+    permission covered the random-orientation code too.
+  - Keep the header intact, put the code in its own source file.
+  - Needs LAPACK routines (=lpd.f= in the distribution).
+- CosTuuM (Vandenbroucke, Baes & Camps; aligned spheroidal dust;
+  github SKIRT/CosTuuM): C++, AGPL-3.0.  Cannot be included in an MIT
+  optool.
+- Not checked: SMARTIES, the Doicu-Wriedt-Eremin null-field code, the
+  Voshchinnikov-Farafonov separation-of-variables code (the latter is
+  what DH21 used for their cross sections).
+- Alternative without license dependency: own implementation (the
+  method is fully published), or an optional external component.
+
+* Pointers into the optool source (release 2.1)
+
+- =optool.f90=: =method= variable (declared near line 137, default
+  'DHS' near 233); command line parsing of =-dhs/-fmax/-mie=, =-mmf=,
+  =-cde= near lines 534-590; method checks near 875-911.
+- The astrodust warning is near lines 977-1006.  Suggested rewording
+  once a spheroid option exists: DHS and porosity do not reproduce
+  interstellar dust (double counting), but using astrodust as a
+  starting material and then changing the grain physically (larger
+  sizes, ice mantles, aggregates of astrodust monomers) is legitimate
+  modelling.  With stage 1, shipping or auto-applying the
+  equivalent-sphere transformation for astrodust would make =-mie=
+  match the spheroid model for small grains.
+- There is a remote branch =adda-as-a-tool= that may be related.
+
+* Reproducing the comparison
+
+1. Get the DH21 data from doi:10.34770/9ypp-dv78: =DH21_wave=,
+   =DH21_aeff= (2 comment lines, then values) and
+   =q_DH21Ad_P0.20_Fe0.00_1.400.dat.gz=.
+2. q file: 12 comment lines, then 9 blocks of 1129 rows x 169 columns:
+   Qext, Qabs, Qsca, each for orientations jori = 1,2,3; one row per
+   wavelength, one column per size.  Q = C / (pi a_eff^2).
+   a_eff = 0.01, 0.1, 1.0 micron are columns 60, 100, 140 (0-based).
+3. =optool astrodust -a 0.1 -l 0.0912 39810 1129 -mie -o dir= and
+   compare column 2 of =dustkappa.dat= with 3*mean(Qabs)/(4 a rho).
+   Reference values (a = 0.1 micron, DH21): kappa_abs = 2874 cm^2/g at
+   9.66 micron, 40.5 at 100 micron, 0.823 at 851 micron.
+
+* Open questions
+
+- Is aligned-grain polarization a goal?  That decides whether stage 2/3
+  are worth the effort.
+- Convergence range of the T-matrix code for far-IR silicate indices.
+- How good is the equivalent-sphere trick for other axis ratios, for
+  prolate shapes, and beyond the small-grain limit?  Needs a spheroid
+  reference calculation (which stage 2 would provide).
+- Interface: single axis ratio or a distribution?
