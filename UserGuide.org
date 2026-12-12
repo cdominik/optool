@@ -276,7 +276,7 @@ DHS with f_max=0.8.
 
   Compute randomly oriented spheroids with axis ratio =B/A=, where A
   is the symmetry axis (>1: oblate, <1: prolate).  The grain size is
-  the radius of the sphere with the same volume.  See [[#spheroids][appendix D]].
+  the radius of the sphere with the same volume.  See [[#internals][appendix D]].
 
 ** Grain size distribution
 
@@ -953,127 +953,6 @@ problematic only in the UV where electronic transitions kick in.
 [[./maint/all_k.pdf]]
 
 #+LaTeX: \newpage
-* Spheroids
-:PROPERTIES:
-:CUSTOM_ID: spheroids
-:END:
-
-With =-spheroid B/A=, =optool= computes the opacities and the
-scattering matrix of spheroids in random orientation.  This appendix
-describes the assumptions made, the methods used, and their limits.
-
-** Shape, size, and orientation
-A spheroid is an ellipsoid with two equal axes.  It has a symmetry
-axis with semi-axis $a$, and two axes with semi-axis $b$
-perpendicular to it.  The shape is given by the axis ratio $b/a$:
-- $b/a>1$ is an /oblate/ spheroid, flattened like a lentil,
-- $b/a<1$ is a /prolate/ spheroid, elongated like a cigar,
-- $b/a=1$ is a sphere, and =optool= then uses Mie theory.
-This is the convention of Mishchenko's T-matrix code and of Draine &
-Hensley (2021).  The following assumptions are made:
-- Grain size :: The size given with *-a* is the radius $a_{\mathrm{eff}}$ of the
-  sphere with the same volume, $a_{\mathrm{eff}}^3=ab^2$.  Grain masses,
-  and therefore the opacities per unit mass, do not depend on the
-  shape.  All grains in a size distribution have the same axis ratio.
-- Composition :: The grains are homogeneous.  The refractive index is
-  the result of the mixing rules, exactly as for the other methods,
-  including porosity and mantles.  A mantle is mixed in, it does not
-  form a separate layer.
-- Orientation :: The grains are randomly oriented.  The opacities do
-  therefore not depend on the direction or the polarization of the
-  incoming light, and the scattering matrix has the same six
-  independent elements that =optool= writes for the other methods.
-  Aligned grains, which polarize the light they emit and transmit,
-  are not covered.
-
-Compared to spheres, the main effects are: (i) In the Rayleigh limit,
-absorption is enhanced, in particular for materials with a large
-refractive index, i.e. in solid state resonances and at long
-wavelengths.  For =astrodust=, a 3:1 spheroid absorbs 55% more than a
-sphere in the far-infrared, a 1.4:1 spheroid 6% more.  (ii) Large
-grains have a larger geometrical cross section.  (iii) The scattered
-light is less polarized, and $F_{22}\neq F_{11}$.
-
-** Three methods, depending on grain size
-Which method is used depends on the size parameter
-$x=2\pi a_{\mathrm{eff}}/\lambda$ and on the refractive index $m$.
-- $|m|x<0.01$: dipole :: The grain is a dipole, with different
-  polarizabilities along and perpendicular to the symmetry axis
-  (Bohren & Huffman 1998, section 5.3).  Cross sections and
-  scattering matrix follow analytically.  This is exact for $x\to0$.
-- $x<10$: T-matrix :: An exact solution, see below.
-- $x>10$: scaled sphere :: =optool= uses Mie theory for the sphere
-  with the same volume, and corrects the cross sections.  A randomly
-  oriented convex grain has a mean projected area of one quarter of
-  its surface area, which is more than for the sphere.  The
-  scattering cross section is scaled with the ratio of the surface
-  areas (1.02 for $b/a=1.4$, 1.08 for $b/a=0.5$, 1.10 for $b/a=2$).
-  The absorption cross section is scaled in the same way for opaque
-  grains, and not at all for transparent ones.  The scattering matrix
-  is that of the sphere.  This is an /approximation/: compared to
-  T-matrix results at $10<x<25$, cross sections are good to a few
-  percent.
-The same approximation is used when the T-matrix computation does not
-converge.  The limit $x=10$ can be changed with =-xlim_sph XLIM=.
-Where the method changes from T-matrix to sphere, the opacity of a
-single grain size can jump by a few percent.
-
-** The T-matrix method
-The T-matrix (transition matrix) relates the incoming and the
-scattered wave, both expanded in vector spherical wave functions. It
-depends only on the shape, size and refractive index of the particle,
-not on its orientation.  Once it is known, the scattering properties
-for any orientation, and averages over orientations, follow without
-solving the scattering problem again.
-
-- The T-matrix :: It is computed with the code by M. Mishchenko
-  (Mishchenko & Travis 1998, Mishchenko 2000), in the open-source
-  version that is distributed with =pytmatrix= (Leinonen 2014).  The
-  files are =optool_tmatrix.f= and =optool_lapack.f=.  The code
-  increases the order of the expansion and the number of quadrature
-  points until the cross sections have converged to 0.1%.
-- Cross sections :: The extinction and scattering cross sections for
-  random orientation are simple sums over the T-matrix, and are
-  delivered by the same code.
-- Scattering matrix :: This is computed from the T-matrix by =optool=
-  itself.  The average over orientations is done analytically for two
-  of the three angles describing the orientation, and by an exact
-  quadrature for the third.  The routine is
-  =tmatrix_scattering_matrix= in =optool_spheroid.f90=, and its header
-  contains the derivation.
-
-We have tested the implementation in several ways.  The scattering
-matrix agrees with a brute-force average over orientations to 6
-digits.  For $b/a\to1$, the result is that of Mie theory.  For small
-grains, it converges to the dipole result.  The extinction cross
-sections for fixed orientations, computed with the same T-matrix,
-agree with the tables of Draine & Hensley (2021) to 3-4 digits.
-
-*Limits.*  The T-matrix computation does not converge when the grain
-is too large, too far from a sphere, or has too large a refractive
-index.  The following table gives the approximate size parameter up
-to which it works.
-| $b/a$       | $m\approx1.7$ | $m\approx3.7$ |
-|-------------+---------------+---------------|
-| 1.4         |            50 |            20 |
-| 3           |            12 |             5 |
-| 1/3         |            11 |             3 |
-For metals at long wavelengths, with $|m|$ of several tens, it may
-not work at all.  =optool= notices when there is no solution and
-switches to the sphere.
-
-*Speed.*  The method is much slower than Mie theory or DHS.  A single
-grain at a single wavelength takes about 1ms at $x=1$, 15ms or more
-at $x=10$, and 0.1s to 1s at $x=20$.  The default size distribution
-on the default wavelength grid takes about a minute on a single core.
-Since the T-matrix code is not thread-safe, only one thread can use
-it at a time, and the speedup in a multicore run is limited (a
-factor of 4 on 10 cores).
-
-*Terms of use.*  When you use =-spheroid= in a publication, please
-cite Mishchenko & Travis (1998), in addition to =optool=.
-
-#+LaTeX: \newpage
 * Internals
 :PROPERTIES:
 :CUSTOM_ID: internals
@@ -1171,6 +1050,31 @@ the code.
   will issue a warning if the computation leaves the bounds of this
   condition. The scattering matrix will be computed from a single
   sphere in the Rayleigh limit.
+
+- Spheroids :: With =-spheroid B/A=, grains are randomly oriented,
+  homogeneous spheroids with symmetry axis $a$ and axis ratio $b/a$
+  (>1 oblate, <1 prolate). The grain size is the radius of the sphere
+  with the same volume, and the refractive index is the one resulting
+  from mixing.  The method depends on the size parameter
+  $x=2\pi a/\lambda$.  /(i)/ For $|mx|<0.01$, the grain is treated as
+  a dipole with different polarizabilities along its axes (Bohren &
+  Huffman 1998).  /(ii)/ Up to $x=10$, =optool= uses the exact
+  T-matrix method.  The T-matrix and the cross sections are computed
+  with the code by Mishchenko (Mishchenko & Travis 1998,
+  Mishchenko 2000) as distributed with =pytmatrix= (Leinonen 2014).  The
+  scattering matrix is derived from the T-matrix by =optool= itself,
+  with an analytical average over orientations.  /(iii)/ For larger
+  grains, and if the T-matrix computation does not converge, =optool=
+  falls back to Mie theory for the sphere with the same volume, with
+  cross sections scaled by the ratio of the surface areas (1.02 for
+  $b/a=1.4$, 1.10 for $b/a=2$).  This approximation is good to a few
+  percent, and the opacity may jump by that much where the method
+  changes.  The T-matrix method converges less easily for extreme
+  shapes and large refractive indices: for $m\approx1.7$ up to
+  $x\approx50$ ($b/a=1.4$) or $x\approx12$ ($b/a=3$), for
+  $m\approx3.7$ up to $x\approx20$ or $x\approx5$.  The limit can be
+  changed with =-xlim_sph XLIM=, but the computing time rises steeply
+  with $x$, and is already much larger than for DHS.
 
 [fn:12] The default limit is x_lim=10^{8}. A smaller value is OK in
 applications where the short wavelength opacity is dominated by
