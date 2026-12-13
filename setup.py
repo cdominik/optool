@@ -2,7 +2,7 @@ from setuptools import setup
 
 setup(
     name='optool',
-    version='2.1',
+    version='2.2',
     py_modules=['optool'],
     install_requires=[
         'numpy','matplotlib'

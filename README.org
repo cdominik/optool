@@ -133,7 +133,7 @@ Compute the CDE approximation of small graphite grains.
 See the [[file:UserGuide.pdf][User Guide]] for more information.
 * Important changes
 
-- Unreleased ::
+- Release 2.2 ::
   - Spheroids ::
        The new option =-spheroid B/A= computes opacities and the
        scattering matrix of randomly oriented spheroids with axis
