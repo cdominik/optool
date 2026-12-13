@@ -398,7 +398,7 @@ Even the limited number of materials we have selected to include with
 opacity, we recommend to work with pyroxene \fbox{pyr}, carbon
 \fbox{c}, and, at low temperatures, water ice \fbox{h2o} (Woitke+
 2016). If you need to account for sulfur, you may want to include
-troilite \fbox{tro} (Birnstiel+ 2016).
+troilite \fbox{tro} (Birnstiel+ 2018).
 
 # #+LaTeX: \centerline{\textit{Table 1: Built-in materials}}
 #+ATTR_LATEX: :font \footnotesize\sffamily :align llllrrrlHH

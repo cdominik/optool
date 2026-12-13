@@ -107,6 +107,7 @@ foreach (@lines) {
     s/}/  /g;
     s/\\fbox/     /g;
   }
+  s/\\fbox\{([^{}]*)\}/[$1]/g;   # a material key in running text
   s/\\hfill\{\}/     /g;
   s/\\underline\{ \}/_/g;
   chomp;
