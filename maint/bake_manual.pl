@@ -29,6 +29,23 @@ foreach (@lines) {
     $skip = 1;
     next;
   }
+  if (/^\s*\\appendix\s*$/) {
+    # The appendices start here.  The line itself is LaTeX, drop it.
+    $appendix = 1;
+    next;
+  }
+  if ($appendix and /^(\d+)((?:\.\d+)*) /) {
+    # A heading in the appendices.  The text refers to them as
+    # appendix A, B.1 etc, so replace the section number by a letter.
+    $first = $1 unless defined $first;
+    $letter = chr(ord("A") + $1 - $first);
+    $shorter = length($1) - 1;
+    s/^\d+/$letter/;
+  } elsif ($shorter and /^[=~]+$/) {
+    # The line under that heading, make it fit the shorter heading.
+    substr($_,0,$shorter) = "";
+    $shorter = 0;
+  }
   if (/^ +`\[?-([a-zA-Z]+)/) {
     # Start of an option
     $inopt = 1;
