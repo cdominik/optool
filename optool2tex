@@ -116,7 +116,9 @@ while (@ARGV) {
 
   elsif (/^-spheroid$/) {
     # Spheroids, with axis ratio b/a
-    $method = 'spheroid'; $ba = &fs}
+    # The value may be a fraction like 3/2, compute the number as well
+    $method = 'spheroid'; $ba = &fs;
+    $banum = ($ba =~ m{^(.+)/(.+)$}) ? $1/$2 : $ba}
 
   elsif (/^-a$/) {
     # Grain size distribution
@@ -233,7 +235,7 @@ particular, it uses the Distribution of Hollow Spheres
 \\citep[DHS,][]{2005A&A...432..909M} method with a maximum
 vacuum volume fraction of \$f_{\\rm max}=$fmax\$.\n";
 } elsif ($method eq 'spheroid') {
-  $shapename = $ba > 1 ? "oblate" : "prolate";
+  $shapename = $banum > 1 ? "oblate" : "prolate";
   print OUT "We assume that the grains are randomly oriented
 $shapename spheroids with an axis ratio of \$b/a=$ba\$, where \$a\$ is
 the symmetry axis.  Opacities and scattering matrix are computed

@@ -296,9 +296,10 @@ subroutine manual(what)
   if((what.eq.'-spheroid').or.(what.eq.'all')) then
      write(*,'("   -spheroid B/A ")')
      write(*,'("        Compute randomly oriented spheroids with axis ratio  B/A , where")')
-     write(*,'("        A is the symmetry axis (>1: oblate, <1: prolate).  The grain")')
-     write(*,'("        size is the radius of the sphere with the same volume.  See")')
-     write(*,'("        [appendix D].")')
+     write(*,'("        A is the symmetry axis (>1: oblate, <1: prolate).  The ratio is")')
+     write(*,'("        a number like  1.5 , or a fraction like  3/2 .  The grain size")')
+     write(*,'("        is the radius of the sphere with the same volume.  See [appendix")')
+     write(*,'("        D].")')
      write(*,'("")')
   endif
   if(what.eq.'all') then

@@ -173,6 +173,8 @@ program optool
   integer         :: i,ndone         ! counter
   integer         :: im,ia           ! for material, radius
   character*1000  :: tmp,value       ! for processing args
+  integer         :: islash          ! position of the slash in B/A
+  real (kind=dp)  :: denom           ! the denominator A in B/A
   character*100   :: feature         ! for processing args
 
   ! String scanning functions, mostly used in argument checking
@@ -185,6 +187,7 @@ program optool
   logical         :: arg_is_number   ! functions to test arguments
   logical         :: arg_is_1_number ! functions to test arguments
   logical         :: arg_is_n_numbers! functions to test arguments
+  logical         :: string_is_number! functions to test arguments
   logical         :: is_key_or_file  ! functions to test arguments
   logical         :: is_file         ! functions to test arguments
   logical         :: file_exists     ! return value
@@ -604,9 +607,19 @@ program optool
      case('-cde')
         method = 'CDE'; nmethod = nmethod+1
      case('-spheroid')
+        ! The axis ratio is a number like 1.5, or a fraction like 3/2
         method = 'SPH'; nmethod = nmethod+1
+        call getarg(i+1,value); islash = index(value,'/')
         if (arg_is_1_number(i+1)) then
-           i = i+1; call getarg(i,value); read(value,*) sph_ba
+           i = i+1; read(value,*) sph_ba
+        else if (string_is_number(value(1:islash-1)) &
+             .and. string_is_number(trim(value(islash+1:)))) then
+           i = i+1; read(value(1:islash-1),*) sph_ba; read(value(islash+1:),*) denom
+           if (denom .eq. 0d0) then
+              write(stde,*) "ERROR: -spheroid B/A: A must not be zero"
+              call stoperror
+           endif
+           sph_ba = sph_ba/denom
         else
            write(stde,*) "ERROR: -spheroid needs the axis ratio b/a as a value"
            call stoperror
