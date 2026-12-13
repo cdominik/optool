@@ -854,23 +854,54 @@ the computed values to the cell boundaries.
 :PROPERTIES:
 :CUSTOM_ID: crystalline_mixing
 :END:
-Crystalline materials have optical properties that are dependent on
-the relative orientation of the electric field of the incoming
-radiation and the crystallographic axes of the material. A fully
-correct treatment would require the use of the refractive index
-/tensor/ which is not implemented in optool (DDA can in principle do
-that). There are two approximations that can be used. For the
-materials built into =optool= we have assumed that the material
-consists of /many small crystalline areas that are randomly oriented
-within each grain/. For this, the refractive index data for different
-orientations have been combined using the Bruggeman effective medium
-rule. It results in a single refractive index data set. However, we
-can also think of a situation where /each dust grain is a single
-crystal in a cloud of randomly oriented grains/. In that case, we need
-to compute opacities for individual orientations, and then average the
-opacities. Axis-specific data is (when available) also included in the
-optool distribution, in the =lnk_data/ad= directory. You could use the
-[[#python][python interface]] to do this kind of mixing in the following way:
+Crystalline materials have optical properties that depend on the
+orientation of the electric field relative to the crystallographic
+axes. A correct treatment needs the refractive index /tensor/, which
+is not implemented in optool; DDA codes can do this. optool offers two
+approximations, for two different kinds of grains.
+
+1. /Many small crystalline areas, randomly oriented within each
+   grain./ The materials built into =optool= assume this. The
+   refractive index data of the different axes have been combined
+   with the Bruggeman effective medium rule into a single data set.
+
+2. /Each grain is a single crystal, in a cloud of randomly oriented
+   grains./ In this case, compute the opacities for each axis
+   separately and average the opacities. Axis-specific data is (when
+   available) included in the distribution, in the =lnk_data/ad=
+   directory; see the example below.
+
+How good are these approximations? Outside of strong bands the axes
+differ little, and both approximations can be used without
+concern. Inside strong lattice bands, like the bands of forsterite
+between 10 and 11.5 micron, DDA calculations with the full tensor for
+0.5 micron grains show the following. For a spherical single crystal,
+approximation 2 puts the bands at the correct wavelengths (for small
+spheres it is exact). For a sphere made of many crystal domains,
+approximation 1 gives the correct spectral extent of the band and the
+correct integrated absorption, but not its profile: differences of 40%
+at individual wavelengths remain, and peaks appear that the
+polycrystalline sphere does not have. For irregular grains, the
+positions and shapes of strong bands depend on the grain shape, and
+for a single crystal also on how the crystal axes are oriented within
+that shape. Neither approximation, with Mie or with DHS, then
+reproduces the DDA results to better than about 50% at a given
+wavelength inside a band, while the absorption integrated over the
+band agrees to within about 25%.
+
+In practice: the built-in crystalline materials are appropriate where
+the integrated absorption matters, for example for energy balance and
+temperatures, and for an impression of where crystalline features
+lie. Peak positions and profiles of strong crystalline bands computed
+with either approximation should not be compared in detail with
+observed spectra. Also note that crystals embedded in an amorphous
+grain have their bands at longer wavelengths than the same crystals as
+separate grains (by about 0.2 micron for forsterite near 11 micron);
+mixing the materials within one optool grain does not reproduce this.
+
+You could use the [[#python][python interface]] to do the mixing for
+approximation 2 in the following way:
+
 #+latex: \begin{small}
 #+begin_src python
 import optool
