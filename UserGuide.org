@@ -41,7 +41,7 @@ corresponding BibTeX entries are available in the file
 - *DHS model for irregular grains:*  [[https://ui.adsabs.harvard.edu/abs/2005A%26A...432..909M][Min, M. et al. 2005, A&A, 432, 909]]
 - *MMF model for aggregates:* [[https://ui.adsabs.harvard.edu/abs/2018ApJ...860...79T][Tazaki, R. & Tanaka, H. 2018, ApJ 860, 79]]
 - *T-matrix code for spheroids:* [[https://ui.adsabs.harvard.edu/abs/1998JQSRT..60..309M][Mishchenko, M. & Travis, L. 1998, JQSRT 60, 309]]
-- *DIANA standard opacities:* [[https://ui.adsabs.harvard.edu/abs/2016A%26A...586A.103W][Woitke, P. et al. 2016, A&A 586, 103]]
+- *DIANA standard opacities:* [[https://ui.adsabs.harvard.edu/abs/2016A%26A...586A.103W][Woitke, P. et al. 2016, A&A 586, A103]]
 - References to [[#builtin-materials][refractive index data]] used in your particular
   application.
 
@@ -439,7 +439,7 @@ troilite \fbox{tro} (Birnstiel+ 2016).
 | \fbox{h2o} | h2o-w       | Water ice               | cryst       |      0.92 |        0.04 |         2e6 | [[https://ui.adsabs.harvard.edu/abs/2008JGRD..11314220W][Warren+08]]     |              | [[file:lnk_data/h2o-w-Warren2008.lnk][h2o-w-Warren2008.lnk]]        |
 |            | h2o-a       | Water ice               | amorph      |      0.92 |        0.04 |         2e6 | [[https://ui.adsabs.harvard.edu/abs/1993ApJS...86..713H][Hudgins+93]]    | +Warren      | [[file:lnk_data/h2o-a-Hudgins1993.lnk][h2o-a-Hudgins1993.lnk]]       |
 | co2        | co2-w       | CO_2 ice                | cryst       |       1.6 |        0.05 |         2e5 | [[https://ui.adsabs.harvard.edu/abs/1986ApOpt..25.2650W][Warren+86]]     | interpolated | [[file:lnk_data/co2-w-Warren1986.lnk][co2-w-Warren1986.lnk]]        |
-| nh3        | nh3-m       | NH_3 ice                | cryst       |      0.75 |        0.14 |         200 | [[https://ui.adsabs.harvard.edu/abs/1984ApOpt..23..541M][Martonchik+83]] | \rho?        | [[file:lnk_data/nh3-m-Martonchik1983.lnk][nh3-m-Martonchik1983.lnk]]    |
+| nh3        | nh3-m       | NH_3 ice                | cryst       |      0.75 |        0.14 |         200 | [[https://ui.adsabs.harvard.edu/abs/1984ApOpt..23..541M][Martonchik+84]] | \rho?        | [[file:lnk_data/nh3-m-Martonchik1983.lnk][nh3-m-Martonchik1983.lnk]]    |
 | co         | co-a        | CO ice                  | amorph      |      0.81 |       *3.8* |       *5.8* | [[https://ui.adsabs.harvard.edu/abs/2006PCCP....8..279P][Palumbo+06]]    |              | [[file:lnk_data/co-a-Palumbo2006.lnk][co-a-Palumbo2006.lnk]]        |
 |            | co2-a / c   | CO_2 ice                | am / cr     |       1.2 |       *2.5* |        *20* | [[https://ui.adsabs.harvard.edu/abs/2020ApJ...901...52G][Gerakines+20]]  |              | [[file:lnk_data/co2-a-Gerakines2020.lnk][amorph]]/[[file:lnk_data/co2-c-Gerakines2020.lnk][cryst]]                |
 |            | ch4-a / c   | CH_4 ice                | am / cr     |      0.47 |       *2.0* |        *20* | [[https://ui.adsabs.harvard.edu/abs/2020ApJ...901...52G][Gerakines+20]]  |              | [[file:lnk_data/ch4-a-Gerakines2020.lnk][amorph]]/[[file:lnk_data/ch4-c-Gerakines2020.lnk][cryst]]                |
@@ -672,8 +672,6 @@ will show (see Fig 1):
 #+ATTR_LATEX: :width 14.8cm :options angle=0
 [[./maint/inspect.png]]
 
-
-#+LaTeX: \newpage
 The python module has a few more tricks up its sleeve (for details
 check the documentation inside the Python module file =optool.py=):
 
@@ -1137,7 +1135,6 @@ to the DHS opacities.
    =optool= executable is on your binary search path.  Or run it by
    giving the full path, like =./optool=.
 
-#+LaTeX: \newpage
 * Acknowledgments
 We are indebted to
 - the [[https://www.astro.uni-jena.de/Laboratory/Database/databases.html][Jena Database of Optical Constants]] and the
@@ -1163,9 +1160,10 @@ We are indebted to
 - Michael Mishchenko for writing the T-matrix codes and making them
   public, and Jussi Leinonen for the open-source version in [[https://github.com/jleinonen/pytmatrix][=pytmatrix=]].
 
+#+LaTeX: \newpage
 * Bibliography
 #+LATEX: \footnotesize
-- Birnstiel, T. et al. 2018, ApJ 869, 45
+- Birnstiel, T. et al. 2018, ApJL 869, L45
 - Bohren, C.F. and Huffman, D.R. 1998, Wiley-VCH, \\
   /Absorption and Scattering of Light by Small Particles/
 - Draine, B. 2003, ApJ 598, 1017
@@ -1177,14 +1175,15 @@ We are indebted to
 - Henning, Th. and Stognienko, R. 1996, A&A 311,291
 - Hensley, B. and Draine, B. 2023, ApJ 948, 55
 - Hovenier, J., 2004, [[https://ui.adsabs.harvard.edu/abs/2004nsm..rept....1H][Report available on ADS]].
+- Hudgins, D. et al. 1993, ApJS 86, 713
 - Jäger, C. et al. 1998, A&A 339, 904
-- Kitamura, R. et al. 2007, Applied Optics 46,33, p. 8188
+- Kitamura, R. et al. 2007, Applied Optics 46,33, p. 8118
 - Koike, C. et al. 1995, Icarus 114, 203
 - Laor, A. and Draine, B. 1993, ApJ 402, 441
 - Leinonen, J. 2014, Optics Express 22, 1655
 - Martonchik, J. 1984, Applied Optics 23, 541
 - Min, M. et al. 2005, A&A, 432, 909
-- Min, M. et al. 2016, A&A, 585, 13
+- Min, M. et al. 2016, A&A, 585, A13
 - Mishchenko, M. and Travis, L. 1998, JQSRT 60, 309
 - Mishchenko, M. 2000, Applied Optics 39, 1026
 - Mishchenko, M. et al. 2002, Cambridge University Press, \\
@@ -1195,13 +1194,14 @@ We are indebted to
 - Preibisch, Th. et al. 1993, A&A 279, 577
 - de Rooij W. and van der Stap, C. 1984, A&A 131, 237
 - Steyer, T. 1974, PhD Thesis, The University of Arizona
+- Suto, H. et al. 2006, MNRAS 370, 1599
 - Tazaki, R. et al. 2016, ApJ 823, 70
 - Tazaki, R. & Tanaka, H. 2018, ApJ 860,79
 - Tazaki, R. 2021, MNRAS 504, 2811
 - Toon, O. & Ackerman,T. 1981, Applied Optics 20, 3657
 - Warren, S. and Brandt, R. 2008, JGRD,113, D14220
 - Warren, S. 1986, Applied Optics 25, 2650
-- Woitke, P. et al. 2016, A&A 586, 103
+- Woitke, P. et al. 2016, A&A 586, A103
 - Zubko, V. et al. 1996, MNRAS 282, 1321
 
 # Start of Setup
