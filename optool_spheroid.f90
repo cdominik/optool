@@ -130,18 +130,19 @@ subroutine spheroid_tmatrix(rad,lam,m,ba,cext,csca,F11,F12,F22,F33,F34,F44,nang,
   !   converged  Is the result usable?  If not, the other output
   !              arguments are not defined.
   !
-  ! The T-matrix is computed with the code of M. I. Mishchenko, in the
-  ! file optool_tmatrix.f (Mishchenko & Travis 1998, JQSRT 60, 309).  That
-  ! code also provides the cross sections for random orientation.  The
-  ! scattering matrix is computed from the T-matrix by our own routine
-  ! tmatrix_scattering_matrix.
+  ! The T-matrix and the cross sections for random orientation are
+  ! computed with the method and the code of M. I. Mishchenko, in the
+  ! version in the file optool_tmatrix.f90 (Mishchenko & Travis 1998,
+  ! JQSRT 60, 309).  The scattering matrix is computed from the T-matrix
+  ! by our own routine tmatrix_scattering_matrix.
   !
-  ! The solution does not converge if the grain is too large, too
+  ! There is no usable solution if the grain is too large, too
   ! aspherical, or if the refractive index is too large.  For example,
-  ! for b/a=1.4 it works up to x=50 for m=1.7, and up to x=20 for m=3.7.
-  ! For b/a=3 and b/a=1/3, the limits are about x=12 and x=5.
+  ! for m=1.7 it works up to x=60 for b/a=1.4, up to x=12 for b/a=3, and
+  ! up to x=9 for b/a=1/3.  For m=3.7, these limits are x=38, 6, and 4.
   ! ----------------------------------------------------------------------
   use Defs, only: dp,pi
+  use TMatrix
   implicit none
   integer           :: nang
   real (kind=dp)    :: rad,lam,ba,cext,csca
@@ -149,48 +150,16 @@ subroutine spheroid_tmatrix(rad,lam,m,ba,cext,csca,F11,F12,F22,F33,F34,F44,nang,
   complex (kind=dp) :: m
   logical           :: converged
 
-  integer           :: nmax,ierr,im,n,nn
-  real (kind=dp)    :: qext,qsca,wvno
+  integer           :: nmax,ierr
+  real (kind=dp)    :: wvno
   complex (kind=dp), allocatable :: T(:,:,:,:)
-
-  ! The T-matrix, as it is stored by the code in optool_tmatrix.f
-  integer           :: NPN1,NPNG1,NPNG2,NPN2,NPL,NPN3,NPN4,NPN5,NPN6
-  include 'optool_tmatrix.par'
-  real (kind=4)     :: RT11(NPN6,NPN4,NPN4),RT12(NPN6,NPN4,NPN4)
-  real (kind=4)     :: RT21(NPN6,NPN4,NPN4),RT22(NPN6,NPN4,NPN4)
-  real (kind=4)     :: IT11(NPN6,NPN4,NPN4),IT12(NPN6,NPN4,NPN4)
-  real (kind=4)     :: IT21(NPN6,NPN4,NPN4),IT22(NPN6,NPN4,NPN4)
-  common /TMAT/ RT11,RT12,RT21,RT22,IT11,IT12,IT21,IT22
 
   converged = .false.
 
-  ! The T-matrix code is not thread-safe, so only one thread at a time
-  ! can use it.  We make our own copy of the T-matrix before we leave.
-  !$OMP critical (tmatrix)
-  ! The arguments are: size, 1=size is radius of the sphere with equal
-  ! volume, wavelength, refractive index, axis ratio, -1=spheroid, the
-  ! requested accuracy, and the factor for the number of quadrature
-  ! points recommended for compact particles.
-  call CALCTMAT(rad,1d0,lam,real(m),aimag(m),ba,-1,1d-3,2,nmax,qext,qsca,ierr)
-  if (ierr .eq. 0) then
-     allocate(T(4,0:nmax,nmax,nmax))
-     T = 0d0
-     do nn=1,nmax
-        do n=1,nmax
-           do im=0,min(n,nn)
-              T(1,im,n,nn) = dcmplx(RT11(im+1,n,nn),IT11(im+1,n,nn))
-              T(2,im,n,nn) = dcmplx(RT12(im+1,n,nn),IT12(im+1,n,nn))
-              T(3,im,n,nn) = dcmplx(RT21(im+1,n,nn),IT21(im+1,n,nn))
-              T(4,im,n,nn) = dcmplx(RT22(im+1,n,nn),IT22(im+1,n,nn))
-           enddo
-        enddo
-     enddo
-  endif
-  !$OMP end critical (tmatrix)
+  ! We ask for cross sections that are accurate to 0.1%
+  call tmatrix_spheroid(rad,lam,m,ba,1d-3,nmax,T,cext,csca,ierr)
   if (ierr .ne. 0) return
 
-  cext = -lam**2/(2d0*pi) * qext
-  csca =  lam**2/(2d0*pi) * qsca
   ! A solution that is not converged usually shows up with cross sections
   ! that are not possible.  The margin allows for the limited accuracy in
   ! the case of no absorption at all.

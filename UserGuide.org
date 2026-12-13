@@ -1060,19 +1060,21 @@ the code.
   a dipole with different polarizabilities along its axes (Bohren &
   Huffman 1998).  /(ii)/ Up to $x=10$, =optool= uses the exact
   T-matrix method.  The T-matrix and the cross sections are computed
-  with the code by Mishchenko (Mishchenko & Travis 1998,
-  Mishchenko 2000) as distributed with =pytmatrix= (Leinonen 2014).  The
+  with a Fortran 90 version of the code by Mishchenko (Mishchenko &
+  Travis 1998, Mishchenko 2000), derived from the one distributed with
+  =pytmatrix= (Leinonen 2014).  The
   scattering matrix is derived from the T-matrix by =optool= itself,
   with an analytical average over orientations.  /(iii)/ For larger
   grains, and if the T-matrix computation does not converge, =optool=
   falls back to Mie theory for the sphere with the same volume, with
   cross sections scaled by the ratio of the surface areas (1.02 for
-  $b/a=1.4$, 1.10 for $b/a=2$).  This approximation is good to a few
-  percent, and the opacity may jump by that much where the method
-  changes.  The T-matrix method converges less easily for extreme
-  shapes and large refractive indices: for $m\approx1.7$ up to
-  $x\approx50$ ($b/a=1.4$) or $x\approx12$ ($b/a=3$), for
-  $m\approx3.7$ up to $x\approx20$ or $x\approx5$.  The limit can be
+  $b/a=1.4$, 1.10 for $b/a=2$).  For axis ratios up to 2, this
+  approximation is good to a few percent, and the opacity may jump by
+  that much where the method changes; for more extreme shapes it is
+  worse.  The T-matrix method fails for large grains, and earlier for
+  extreme shapes and large refractive indices: for $m\approx1.7$ it
+  works up to $x\approx60$ ($b/a=1.4$) or $x\approx12$ ($b/a=3$), for
+  $m\approx3.7$ up to $x\approx38$ or $x\approx6$.  The limit can be
   changed with =-xlim_sph XLIM=, but the computing time rises steeply
   with $x$, and is already much larger than for DHS.
 

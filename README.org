@@ -139,8 +139,8 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        scattering matrix of randomly oriented spheroids with axis
        ratio B/A (>1 oblate, <1 prolate).  Small grains are treated
        as dipoles, and grains up to a size parameter of 10 with the
-       T-matrix method, using the code of M. Mishchenko as
-       distributed with =pytmatrix=.  Larger grains are approximated
+       T-matrix method, using a Fortran 90 version of the code of
+       M. Mishchenko.  Larger grains are approximated
        by the sphere with the same volume, scaled with the surface
        area.  =-spheroid 1.4= is now the recommended way to use
        =astrodust=.
