@@ -137,7 +137,8 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
   - Spheroids ::
        The new option =-spheroid B/A= computes opacities and the
        scattering matrix of randomly oriented spheroids with axis
-       ratio B/A (>1 oblate, <1 prolate).  Small grains are treated
+       ratio B/A (>1 oblate, <1 prolate), which can also be given
+       as a fraction like =3/2=.  Small grains are treated
        as dipoles, and grains up to a size parameter of 10 with the
        T-matrix method, using a Fortran 90 version of the code of
        M. Mishchenko.  Larger grains are approximated
