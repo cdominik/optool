@@ -25,6 +25,12 @@
 # difference, reported as "printed precision" when it exceeds the number
 # of digits that optool prints.  Any change in text, or in the number of
 # lines or numbers, fails a test.
+#
+# A test with an entry "against" has no stored reference.  Its reference
+# is the output of that second command, computed when the test is run.
+# This compares two methods that should give the same result.  The
+# comment lines in the files are then ignored, and the entry "digits"
+# sets the number of significant digits needed to pass.
 
 use Getopt::Std;
 use File::Basename;
@@ -142,6 +148,17 @@ my $tests = [
   {name => 'spheroid-prolate',
    prepare => "rm -f $dir/dustkapscatmat.dat",
    cmd => "./optool -q pyr-mg70 0.87 c-z 0.13 -p 0.25 -a 0.05 30 3.5 20 -spheroid 0.5 -nl 30 -s -o $dir",
+   glob => "$dir/dustkapscatmat.dat"},
+
+  # A spheroid that is very nearly a sphere must reproduce Mie theory.
+  # This tests the dipole limit, the T-matrix and the average over
+  # orientations.  With an axis ratio of exactly 1, optool would simply
+  # call the Mie routine.
+  {name => 'spheroid-vs-mie',
+   prepare => "rm -f $dir/dustkapscatmat.dat",
+   cmd     => "./optool -q pyr-mg70 0.87 c-z 0.13 -a 0.05 3 3.5 20 -spheroid 1.0001 -nl 30 -s -o $dir",
+   against => "./optool -q pyr-mg70 0.87 c-z 0.13 -a 0.05 3 3.5 20 -mie -nl 30 -s -o $dir",
+   digits  => 4,
    glob => "$dir/dustkapscatmat.dat"},
 
   # An lnk file with decreasing wavelengths must be reversed correctly
@@ -345,6 +362,22 @@ foreach $test (@$tests) {
   $name = $test->{name};
   next if %only and not $only{$name};
   print "\nRunning test: $name....\n";
+  local $refdir = $refdir;
+  local $mindigits = $mindigits;
+  $nocomments = 0;
+  if ($test->{against}) {
+    # The reference is the output of another command, compute it now
+    if ($opt_s) {
+      print "Test $name: the reference is computed, nothing to store\n";
+      next;
+    }
+    $refdir = "${dir}_ref";
+    $mindigits = $test->{digits} if $test->{digits};
+    $nocomments = 1;
+    system($test->{prepare}) if $test->{prepare};
+    system($test->{against});
+    &store_reference($name,glob($test->{glob}));
+  }
   system($test->{prepare}) if $test->{prepare};
   system($test->{cmd});
   @files = glob($test->{glob});
@@ -380,6 +413,7 @@ foreach $test (@$tests) {
       $nfailed++;
     }
   }
+  remove_tree("${dir}_ref") if $test->{against};
   print "$result";
   push @results,$r;
 }
@@ -459,6 +493,10 @@ sub compare_to_reference {
     return ("missing file","output file $base not produced") unless $new{$base};
     my $rlines = &read_lines($ref);
     my $nlines = &read_lines($new{$base});
+    if ($nocomments) {
+      @$rlines = grep { not /^#/ } @$rlines;
+      @$nlines = grep { not /^#/ } @$nlines;
+    }
     my ($nr,$nn) = (scalar(@$rlines),scalar(@$nlines));
     return ("structure","$base has $nn lines, reference has $nr") unless $nr == $nn;
 
