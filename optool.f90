@@ -2328,7 +2328,7 @@ function make_file_path(directory,file)
   return
 end function make_file_path
 
-function find_external_lnk(key,path,complain)
+function find_external_lnk(key,path,fetch)
   !
   ! Look for KEY in the index of the external lnk files and return the
   ! path to the file in PATH.  The function value says if the key was
@@ -2341,18 +2341,20 @@ function find_external_lnk(key,path,complain)
   ! directory has lines with a key and the path of the file relative
   ! to the directory.  Case does not matter for the key.
   !
-  ! With COMPLAIN, a key that is in the index but cannot be used is an
-  ! error.  Without, the function only returns .false.
+  ! With FETCH, the index and the file are downloaded into that
+  ! directory if they are not there, and a key that is in the index
+  ! but cannot be used is an error.  Without FETCH, nothing is
+  ! downloaded and the function only returns .false.
   !
   use IOunits
   implicit none
   character*(*)  :: key
   character*500  :: path
-  logical        :: complain,find_external_lnk
+  logical        :: fetch,find_external_lnk
   character*500  :: dir,home,indexfile,make_file_path,k,p
   character*1000 :: line
   character*500  :: lowercase_string
-  logical        :: there
+  logical        :: there,looks_like_external_key
   integer        :: l,ios
 
   find_external_lnk = .false.
@@ -2367,7 +2369,13 @@ function find_external_lnk(key,path,complain)
   endif
   indexfile = make_file_path(dir,'lnk_index.txt')
   inquire (file=trim(indexfile),exist=there)
-  if (.not. there) return
+  if (.not. there) then
+     ! Get the index, but only for something that could be a key.  We
+     ! do not want to go to the network for every misspelled file name.
+     if (.not. (fetch .and. looks_like_external_key(key))) return
+     call download_external_data('lnk_index.txt',indexfile,there)
+     if (.not. there) return
+  endif
 
   open(unit=91,file=trim(indexfile),status='old',action='read',iostat=ios)
   if (ios .ne. 0) return
@@ -2382,21 +2390,33 @@ function find_external_lnk(key,path,complain)
      if (lowercase_string(k) .ne. lowercase_string(key)) cycle
      ! This is the line we are looking for
      close(unit=91)
-     if (len_trim(dir)+len_trim(p)+1 .gt. len(path)) then
-        if (complain) then
-           write(stde,'("ERROR: Path too long for external lnk file: ",A,"/",A)') trim(dir),trim(p)
+     ! The index may come from the network, so be careful with the path
+     if ((verify(trim(p),'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ' &
+          // '0123456789-_+=:./') .ne. 0) .or. (index(p,'..') .ne. 0) &
+          .or. (p(1:1) .eq. '/') .or. (p(1:1) .eq. '-') .or. (p .eq. ' ') &
+          .or. (len_trim(dir)+len_trim(p)+1 .gt. len(path))) then
+        if (fetch) then
+           write(stde,'("ERROR: Cannot use the path for key ",A," in ",A)') trim(key),trim(indexfile)
+           write(stde,'("       ",A)') trim(p)
            call stoperror
         endif
         return
      endif
      path = make_file_path(dir,trim(p))
      inquire (file=trim(path),exist=there)
-     if (.not. there) then
-        if (complain) then
+     if ((.not. there) .and. fetch) then
+        call download_external_data(trim(p),path,there)
+        if (.not. there) then
            write(stde,'("ERROR: Key ",A," is in the index ",A)') trim(key),trim(indexfile)
-           write(stde,'("       but the file does not exist: ",A)') trim(path)
+           write(stde,'("       but the file is not there and could not be downloaded:")')
+           write(stde,'("       ",A)') trim(path)
+           write(stde,'("       You can get all files with")')
+           write(stde,'("         git clone https://github.com/cdominik/optool-additional-refind-data")')
+           write(stde,'("       and set the environment variable OPTOOL_DATA to that directory.")')
            call stoperror
         endif
+     endif
+     if (.not. there) then
         path = ' '
         return
      endif
@@ -2406,6 +2426,94 @@ function find_external_lnk(key,path,complain)
   close(unit=91)
   return
 end function find_external_lnk
+
+function looks_like_external_key(name)
+  ! Check if NAME starts like the key of an external lnk file, with
+  ! author and year of a paper:  demyk2022-...
+  implicit none
+  character*(*) :: name
+  logical       :: looks_like_external_key
+  integer       :: l,n
+  looks_like_external_key = .false.
+  if (index(name,'/') .ne. 0) return
+  l = index(name,'-')
+  if (l .lt. 6) return
+  if (len_trim(name) .le. l) return
+  ! An optional letter after the year, like in 2017a
+  n = l-1
+  if (verify(name(n:n),'abcdefghijklmnopqrstuvwxyz') .eq. 0) n = n-1
+  if (n .lt. 5) return
+  if (verify(name(n-3:n),'0123456789') .ne. 0) return
+  if (verify(name(1:n-4),'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ') .ne. 0) return
+  looks_like_external_key = .true.
+end function looks_like_external_key
+
+subroutine download_external_data(relpath,dest,ok)
+  !
+  ! Download the file RELPATH of the repository with the external lnk
+  ! files, and store it as DEST.  OK says if DEST is there afterwards.
+  !
+  ! The files come from the URL in the environment variable
+  ! OPTOOL_DATA_URL, to which RELPATH is appended.  The default is the
+  ! main branch of optool-additional-refind-data on GitHub.  Set the
+  ! variable to "none" to turn downloading off.
+  !
+  ! We use curl for this, and a shell to run it.  The download goes to
+  ! a temporary file first, so that an interrupted download, or two
+  ! optool processes that get the same file, do not leave a broken file.
+  !
+  use Defs
+  use IOunits
+  implicit none
+  character*(*)  :: relpath,dest
+  logical        :: ok
+  character*500  :: base
+  character*1500 :: url
+  character*4000 :: cmd
+  character*3    :: hex
+  integer        :: i,l,stat,cstat
+
+  ok = .false.
+  call getenv('OPTOOL_DATA_URL',base)
+  if (base .eq. ' ') base = 'https://raw.githubusercontent.com/cdominik/optool-additional-refind-data/main'
+  if (base .eq. 'none') return
+  l = len_trim(base)
+  do while ((l .gt. 1) .and. (base(l:l) .eq. '/'))
+     base(l:l) = ' '; l = l-1
+  enddo
+  ! These go into a shell command, in single quotes
+  if ((index(trim(base),"'") .ne. 0) .or. (index(trim(dest),"'") .ne. 0)) then
+     write(stde,'("WARNING: No download, there is a quote character in ",A," or ",A)') trim(base),trim(dest)
+     return
+  endif
+  if (base(1:1) .eq. '-') return
+
+  ! The URL, with special characters in the path encoded
+  url = trim(base) // '/'
+  l   = len_trim(url)
+  do i=1,len_trim(relpath)
+     if (l+3 .gt. len(url)) return
+     if (verify(relpath(i:i),'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ' &
+          // '0123456789-_./') .eq. 0) then
+        url(l+1:l+1) = relpath(i:i); l = l+1
+     else
+        write(hex,'("%",Z2.2)') iachar(relpath(i:i))
+        url(l+1:l+3) = hex; l = l+3
+     endif
+  enddo
+
+  i = index(trim(dest),'/',back=.true.)
+  if (i .le. 1) return
+  if (.not. quiet) write(stde,'("Downloading ",A)') trim(url)
+  cmd = "t='" // trim(dest) // "'.part.$$; mkdir -p '" // dest(1:i-1) // "' && " &
+       // "curl -fsSL --connect-timeout 10 --max-time 300 -o ""$t"" '" // trim(url) // "' && " &
+       // "mv ""$t"" '" // trim(dest) // "' || { rm -f ""$t""; exit 1; }"
+  call execute_command_line(trim(cmd),exitstat=stat,cmdstat=cstat)
+  inquire (file=trim(dest),exist=ok)
+  if ((.not. ok) .and. (.not. quiet)) then
+     write(stde,'("WARNING: Download failed.  Set OPTOOL_DATA_URL=none to turn downloading off.")')
+  endif
+end subroutine download_external_data
 
 function lowercase_string(string)
   ! Return STRING with the letters A-Z converted to lower case

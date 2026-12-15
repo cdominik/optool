@@ -35,11 +35,13 @@
 #   % complete -c optool -f -a '(begin; set -lx COMP_SHELL fish; set -lx COMP_LINE (commandline); set -lx COMP_POINT (commandline -C); optool-complete; end)'
 #
 # The keys for the external lnk files of the repository
-# optool-additional-refind-data are completed as well, when optool can
-# find these files.  That is the case if the environment variable
-# OPTOOL_DATA names the directory with a copy of that repository, or
-# if the copy is in ~/.optool.  Because there are many, these keys
-# are only offered after the first character has been typed.
+# optool-additional-refind-data are completed as well, if the list
+# of these keys, the file lnk_index.txt, is in the directory named by
+# the environment variable OPTOOL_DATA, or in ~/.optool.  That is so
+# when a copy of that repository is there, or after optool has been
+# used with such a key once and has downloaded the list.  Because
+# there are many, these keys are only offered after the first
+# character has been typed.
 #
 # Thanks to perlancar for explaining how to do this in different shells
 # in a blog post:

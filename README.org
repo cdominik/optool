@@ -147,10 +147,11 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        =astrodust=.
   - Keys for the additional refractive index data ::
        The files in the repository [[https://github.com/cdominik/optool-additional-refind-data][optool-additional-refind-data]] can
-       be used with a key, like =posch2007-calcite-T300K=, if a local
-       copy of that repository is in =~/.optool= or in the directory
-       named by the environment variable =OPTOOL_DATA=.  The shell
-       completion knows these keys as well.
+       be used with a key, like =posch2007-calcite-T300K=.  =optool=
+       looks for the files in =~/.optool= or in the directory named
+       by the environment variable =OPTOOL_DATA=, and downloads a
+       file that is not there with =curl=.  The shell completion
+       knows these keys as well.
 
 - Release 2.1 ::
   - New built-in material: Astrodust ::

@@ -467,17 +467,23 @@ following format[fn:5]:
   imaginary parts of the refractive index, $n$ and $k$.
 
 We provide additional data ready for use with =optool= in [[https://github.com/cdominik/optool-additional-refind-data][a separate
-repository]]. If you keep a copy of that repository on your computer, you
-can use its files with a key instead of a path.  The key puts the
-paper first, followed by the material: =optool
+repository]]. You can use these files with a key instead of a path.
+The key puts the paper first, followed by the material: =optool
 posch2007-calcite-T300K= uses the file
 =Posch2007-carbonates/Calcite-T300K-Posch2007.lnk=.  All keys are
-listed in the file =lnk_index.txt= in the repository.  For this to
-work, =optool= has to find the copy: Either put it into the directory
-=~/.optool= (=git clone
-https://github.com/cdominik/optool-additional-refind-data ~/.optool=),
-or set the environment variable =OPTOOL_DATA= to the directory where
-it is.  Other resources are the [[https://www.astro.uni-jena.de/Laboratory/Database/databases.html][Jena database]], [[http://eodg.atm.ox.ac.uk/ARIA/][ARIA]] and original
+listed in the file =lnk_index.txt= in the repository.  =optool= looks
+for the files in the directory =~/.optool=, or in the directory named
+by the environment variable =OPTOOL_DATA=.  A file that is not there
+is downloaded from GitHub into that directory, using the program
+=curl=, and so is the list of keys when you use such a key for the
+first time.  The download happens once for each file, and never for a
+name that does not look like one of these keys.  To work without
+network access, put a copy of the repository there (=git clone
+https://github.com/cdominik/optool-additional-refind-data ~/.optool=).
+Set the environment variable =OPTOOL_DATA_URL= to =none= to turn
+downloading off, or to another address to get the files from there.
+To get a new list of keys, delete the file =lnk_index.txt= in
+=~/.optool=.  Other resources are the [[https://www.astro.uni-jena.de/Laboratory/Database/databases.html][Jena database]], [[http://eodg.atm.ox.ac.uk/ARIA/][ARIA]] and original
 papers in the literature. Don't forget to add the line with
 $n_\lambda$ and \rho!  If that is not possible, =optool= will count
 the lines and you can specify the density after the mass fraction,
