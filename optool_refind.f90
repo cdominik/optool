@@ -38,7 +38,7 @@ subroutine GetAndRegridLNK(input,grid,e1,e2,n,loglog,rho)
   real (kind=dp) :: lgy11,lgy12,lgy01,lgy02,lgx0,lgx1,lggr
   integer i,j,n, iup,idown, count_numbers, count_data_lines
 
-  character*100 input
+  character*500 input
   character*500 line
   real (KIND=dp),allocatable :: x(:),y1(:),y2(:)
   integer n0,i0,nn,nd
