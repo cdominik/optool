@@ -467,7 +467,17 @@ following format[fn:5]:
   imaginary parts of the refractive index, $n$ and $k$.
 
 We provide additional data ready for use with =optool= in [[https://github.com/cdominik/optool-additional-refind-data][a separate
-repository]]. Other resources are the [[https://www.astro.uni-jena.de/Laboratory/Database/databases.html][Jena database]], [[http://eodg.atm.ox.ac.uk/ARIA/][ARIA]] and original
+repository]]. If you keep a copy of that repository on your computer, you
+can use its files with a key instead of a path.  The key puts the
+paper first, followed by the material: =optool
+posch2007-calcite-T300K= uses the file
+=Posch2007-carbonates/Calcite-T300K-Posch2007.lnk=.  All keys are
+listed in the file =lnk_index.txt= in the repository.  For this to
+work, =optool= has to find the copy: Either put it into the directory
+=~/.optool= (=git clone
+https://github.com/cdominik/optool-additional-refind-data ~/.optool=),
+or set the environment variable =OPTOOL_DATA= to the directory where
+it is.  Other resources are the [[https://www.astro.uni-jena.de/Laboratory/Database/databases.html][Jena database]], [[http://eodg.atm.ox.ac.uk/ARIA/][ARIA]] and original
 papers in the literature. Don't forget to add the line with
 $n_\lambda$ and \rho!  If that is not possible, =optool= will count
 the lines and you can specify the density after the mass fraction,

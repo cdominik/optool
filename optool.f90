@@ -190,6 +190,8 @@ program optool
   logical         :: string_is_number! functions to test arguments
   logical         :: is_key_or_file  ! functions to test arguments
   logical         :: is_file         ! functions to test arguments
+  logical         :: find_external_lnk ! function, look up external lnk key
+  character*500   :: lnkfile         ! file path for an external lnk key
   logical         :: file_exists     ! return value
 
   ! Store and check for file names
@@ -345,8 +347,11 @@ program optool
            mat_cmd(nm) = .false.
            ! Check if this is a valid material key or a file
            if (.not. is_key_or_file(trim(value),.true.)) then
-              write(stde,*) "ERROR: not a material key or lnk file: ",trim(value)
-              call stoperror
+              ! Maybe a key for a file in the external data directory
+              if (.not. find_external_lnk(trim(value),lnkfile,.true.)) then
+                 write(stde,*) "ERROR: not a material key or lnk file: ",trim(value)
+                 call stoperror
+              endif
            endif
         endif
                 
@@ -677,6 +682,7 @@ program optool
            call getarg(i+1,value)
            if ((.not. quiet) .and. &
                 (is_key_or_file(trim(value),.false.) .or. &
+                find_external_lnk(trim(value),lnkfile,.false.) .or. &
                 string_is_n_numbers(trim(value),3))) then
               ! The optional -radmc label is also a material key, this is ambiguous
               write(stde,*) "WARNING: Ambiguous argument could be meant as (another) material key"
@@ -1111,7 +1117,17 @@ program optool
         mat_e1(im,1:nlam)    = mat_rfn(im)
         mat_e2(im,1:nlam)    = mat_rfk(im)
      else
-        call GetAndRegridLNK(mat_lnk(im),lam(1:nlam),e1d(1:nlam),e2d(1:nlam), &
+        lnkfile = mat_lnk(im)
+        if (.not. is_key_or_file(trim(mat_lnk(im)),.true.)) then
+           ! A key for a file in the external data directory
+           if (find_external_lnk(trim(mat_lnk(im)),lnkfile,.true.)) then
+              if (.not. quiet) then
+                 write(stde,'("Reading external lnk file: ",A)') trim(lnkfile)
+                 write(stde,'("   Please cite the original source of this data, see the file header.")')
+              endif
+           endif
+        endif
+        call GetAndRegridLNK(lnkfile,lam(1:nlam),e1d(1:nlam),e2d(1:nlam), &
              nlam,.true.,mat_rho(im))
         if (mat_rho(im) .le. 0.d0) then
            write(stde,'("ERROR: Density of material must be >0, but rho=",f6.2," in ",A)') &
@@ -2311,6 +2327,98 @@ function make_file_path(directory,file)
   endif
   return
 end function make_file_path
+
+function find_external_lnk(key,path,complain)
+  !
+  ! Look for KEY in the index of the external lnk files and return the
+  ! path to the file in PATH.  The function value says if the key was
+  ! found and the file is there.
+  !
+  ! The external files are the ones in the git repository
+  ! optool-additional-refind-data.  We look for a local copy of it in
+  ! the directory given by the environment variable OPTOOL_DATA, or in
+  ! ~/.optool if that is not set.  The file lnk_index.txt in that
+  ! directory has lines with a key and the path of the file relative
+  ! to the directory.  Case does not matter for the key.
+  !
+  ! With COMPLAIN, a key that is in the index but cannot be used is an
+  ! error.  Without, the function only returns .false.
+  !
+  use IOunits
+  implicit none
+  character*(*)  :: key
+  character*500  :: path
+  logical        :: complain,find_external_lnk
+  character*500  :: dir,home,indexfile,make_file_path,k,p
+  character*1000 :: line
+  character*500  :: lowercase_string
+  logical        :: there
+  integer        :: l,ios
+
+  find_external_lnk = .false.
+  path = ' '
+  if (key .eq. ' ') return
+
+  call getenv('OPTOOL_DATA',dir)
+  if (dir .eq. ' ') then
+     call getenv('HOME',home)
+     if (home .eq. ' ') return
+     dir = make_file_path(home,'.optool')
+  endif
+  indexfile = make_file_path(dir,'lnk_index.txt')
+  inquire (file=trim(indexfile),exist=there)
+  if (.not. there) return
+
+  open(unit=91,file=trim(indexfile),status='old',action='read',iostat=ios)
+  if (ios .ne. 0) return
+  do
+     read(91,'(A)',iostat=ios) line
+     if (ios .ne. 0) exit
+     line = adjustl(line)
+     if ((line .eq. ' ') .or. (line(1:1) .eq. '#')) cycle
+     l = index(line,' ')
+     k = line(1:l-1)
+     p = adjustl(line(l:))
+     if (lowercase_string(k) .ne. lowercase_string(key)) cycle
+     ! This is the line we are looking for
+     close(unit=91)
+     if (len_trim(dir)+len_trim(p)+1 .gt. len(path)) then
+        if (complain) then
+           write(stde,'("ERROR: Path too long for external lnk file: ",A,"/",A)') trim(dir),trim(p)
+           call stoperror
+        endif
+        return
+     endif
+     path = make_file_path(dir,trim(p))
+     inquire (file=trim(path),exist=there)
+     if (.not. there) then
+        if (complain) then
+           write(stde,'("ERROR: Key ",A," is in the index ",A)') trim(key),trim(indexfile)
+           write(stde,'("       but the file does not exist: ",A)') trim(path)
+           call stoperror
+        endif
+        path = ' '
+        return
+     endif
+     find_external_lnk = .true.
+     return
+  enddo
+  close(unit=91)
+  return
+end function find_external_lnk
+
+function lowercase_string(string)
+  ! Return STRING with the letters A-Z converted to lower case
+  implicit none
+  character*(*) :: string
+  character*500 :: lowercase_string
+  integer i,c
+  lowercase_string = string
+  do i=1,len_trim(lowercase_string)
+     c = iachar(lowercase_string(i:i))
+     if ((c .ge. 65) .and. (c .le. 90)) lowercase_string(i:i) = achar(c+32)
+  enddo
+end function lowercase_string
 
 subroutine make_directory(dir)
   !

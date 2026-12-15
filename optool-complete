@@ -34,6 +34,13 @@
 #
 #   % complete -c optool -f -a '(begin; set -lx COMP_SHELL fish; set -lx COMP_LINE (commandline); set -lx COMP_POINT (commandline -C); optool-complete; end)'
 #
+# The keys for the external lnk files of the repository
+# optool-additional-refind-data are completed as well, when optool can
+# find these files.  That is the case if the environment variable
+# OPTOOL_DATA names the directory with a copy of that repository, or
+# if the copy is in ~/.optool.  Because there are many, these keys
+# are only offered after the first character has been typed.
+#
 # Thanks to perlancar for explaining how to do this in different shells
 # in a blog post:
 # http://blogs.perl.org/users/perlancar/2014/11/comparing-programmable-tab-completion-in-bash-zsh-tcsh-and-fish.html
@@ -124,9 +131,10 @@ if ($s =~ /^-/) {
 } elsif ($p =~ /^(-[cm]|[^-].*)$/) {
   # Complete material key or lnk file after -c, -m, or with -c omitted
   # This needs to be last, or it will match in unwanted places.
-  @mat = grep { /^$s/ } @materials;
+  @mat = grep { /^\Q$s\E/ } @materials;
+  @ext = grep { /^\Q$s\E/ } getexternalkeys() if $s ne "";
   @fls = getfiles($s) if $s ne "";
-  @res = (@mat,@fls);
+  @res = (@mat,@ext,@fls);
 }
 
 #-------------------------------------------------------------
@@ -136,6 +144,20 @@ if ($s =~ /^-/) {
 print join("\n",@res),"\n" if @res;
 
 # -------------------------------------------------------------
+sub getexternalkeys {
+  # The keys in the index of the external lnk files, if there is one
+  my $dir = $ENV{"OPTOOL_DATA"};
+  $dir = "$ENV{HOME}/.optool" unless defined($dir) and $dir ne "";
+  my @keys;
+  open(my $fh,"<","$dir/lnk_index.txt") or return ();
+  while (<$fh>) {
+    next if /^\s*(#|$)/;
+    push @keys,(split)[0];
+  }
+  close $fh;
+  return @keys;
+}
+
 sub getfiles {
   my ($start,$dirs) = @_;
   my @files = map { (-d) ? "$_/" : $_ } glob("$start*");
