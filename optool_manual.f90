@@ -204,6 +204,11 @@ subroutine manual(what)
      write(*,'("        Download the current list of keys for the additional refractive")')
      write(*,'("        index data, and get the files again that were downloaded earlier")')
      write(*,'("        and have changed since, see [appendix C.5].")')
+  endif
+  if((what.eq.'-force-update-data').or.(what.eq.'all')) then
+     write(*,'("   -force-update-data ")')
+     write(*,'("        Like  -update-data , but get all files again that were")')
+     write(*,'("        downloaded earlier.")')
      write(*,'("")')
   endif
   if(what.eq.'all') then
@@ -1032,7 +1037,10 @@ subroutine manual(what)
      write(*,'("        -update-data  gets it again: the list has a version for each")')
      write(*,'("        file, and the files in the directory whose version has changed")')
      write(*,'("        are replaced.   optool  names each file it replaces, and keeps")')
-     write(*,'("        the old one with  .old  added to its name.")')
+     write(*,'("        the old one with  .old  added to its name.   optool")')
+     write(*,'("        -force-update-data  does this for all files in the directory,")')
+     write(*,'("        also for the ones whose version has not changed.  Use it when a")')
+     write(*,'("        file was damaged or edited.")')
      write(*,'("")')
      write(*,'("  The table shows what data there is.  Each row is one paper, with one")')
      write(*,'("  key as an example and the values for which keys exist.  The repository")')

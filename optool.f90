@@ -49,6 +49,7 @@ subroutine usage()
   write(stdo,'("-q; -v; -err              Quiet or more verbose on STDOUT//exit code 1 on fail")')
   write(stdo,'("-xlim XLIM                Switch to Mie for speed at x=XLIM")')
   write(stdo,'("-update-data              Get the current list of keys for additional lnk data")')
+  write(stdo,'("-force-update-data        Same, and get all downloaded lnk files again")')
   write(stdo,'("===============================================================================")')
 end subroutine usage
 
@@ -299,7 +300,10 @@ program optool
         stop
 
      case('-update-data')
-        call update_external_data(); stop
+        call update_external_data(.false.); stop
+
+     case('-force-update-data')
+        call update_external_data(.true.); stop
 
         ! ----------------------------------------------------------------------
         ! Definition of a material for the mix
@@ -2472,7 +2476,7 @@ function external_path_ok(p)
        .or. (p(1:1) .eq. '/') .or. (p(1:1) .eq. '-') .or. (p .eq. ' '))
 end function external_path_ok
 
-subroutine update_external_data()
+subroutine update_external_data(force)
   !
   ! Download the current index of the external lnk files into the
   ! directory where optool looks for these files, and bring the lnk
@@ -2487,6 +2491,9 @@ subroutine update_external_data()
   ! name.  The new index is put into place only when all of this
   ! worked, so that after a failure, the next run tries again.
   !
+  ! With FORCE, all lnk files that are here are downloaded again, also
+  ! the ones for which the version has not changed.
+  !
   use IOunits
   implicit none
   character*500  :: dir,indexfile,newindex,make_file_path
@@ -2494,7 +2501,7 @@ subroutine update_external_data()
   character*500, allocatable :: oldpath(:),oldversion(:)
   character*1000 :: line
   character*4000 :: cmd
-  logical        :: ok,there,known,external_path_ok
+  logical        :: force,ok,there,known,external_path_ok
   integer        :: n,ios,nold,nnew,i,stat,cstat,nupdated,nchecked,nfailed
 
   call external_data_directory(dir)
@@ -2557,7 +2564,7 @@ subroutine update_external_data()
            exit
         endif
      enddo
-     if (known) cycle
+     if (known .and. (.not. force)) cycle
      if (.not. external_path_ok(p)) cycle
      if (len_trim(dir)+len_trim(p)+5 .gt. len(path)) cycle
      path = make_file_path(dir,trim(p))

@@ -68,7 +68,7 @@
               -l -lmin -lmax -nl -nlam
               -o -s -scat -scatter -sp -sparse -d -chop
               -radmc -radmc3d -fits -print -tex
-              -w -wgrid -b -blendonly -feature -update-data);
+              -w -wgrid -b -blendonly -feature -update-data -force-update-data);
 
 @materials =
   qw(pyr pyr-mg100 pyr-mg95 pyr-mg80 pyr-mg70 pyr-mg60 pyr-mg50 pyr-mg40

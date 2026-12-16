@@ -195,6 +195,8 @@ onto your binary path.
 + =-update-data= :: Download the current list of keys for the
   additional refractive index data, and get the files again that were
   downloaded earlier and have changed since, see [[#external-keys][appendix C.5]].
++ =-force-update-data= :: Like =-update-data=, but get all files again
+  that were downloaded earlier.
 
 ** Grain composition
 :PROPERTIES:
@@ -1029,7 +1031,9 @@ the data was published./
   =optool -update-data= gets it again: the list has a version for each
   file, and the files in the directory whose version has changed are
   replaced.  =optool= names each file it replaces, and keeps the old
-  one with =.old= added to its name.
+  one with =.old= added to its name.  =optool -force-update-data= does
+  this for all files in the directory, also for the ones whose version
+  has not changed.  Use it when a file was damaged or edited.
 
 The table shows what data there is.  Each row is one paper, with one
 key as an example and the values for which keys exist.  The
