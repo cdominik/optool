@@ -48,6 +48,7 @@ subroutine usage()
   write(stdo,'("-h [OPT]; -man            Show this msg or help on -OPT; Show the full manual")')
   write(stdo,'("-q; -v; -err              Quiet or more verbose on STDOUT//exit code 1 on fail")')
   write(stdo,'("-xlim XLIM                Switch to Mie for speed at x=XLIM")')
+  write(stdo,'("-update-data              Get the current list of keys for additional lnk data")')
   write(stdo,'("===============================================================================")')
 end subroutine usage
 
@@ -296,6 +297,9 @@ program optool
      case('-version')
         write(stdo,*) "OpTool version 2.2, December 2026, (c) C. Dominik, M. Min & R. Tazaki"
         stop
+
+     case('-update-data')
+        call update_external_data(); stop
 
         ! ----------------------------------------------------------------------
         ! Definition of a material for the mix
@@ -2351,7 +2355,7 @@ function find_external_lnk(key,path,fetch)
   character*(*)  :: key
   character*500  :: path
   logical        :: fetch,find_external_lnk
-  character*500  :: dir,home,indexfile,make_file_path,k,p
+  character*500  :: dir,indexfile,make_file_path,k,p
   character*1000 :: line
   character*500  :: lowercase_string
   logical        :: there,looks_like_external_key
@@ -2361,12 +2365,8 @@ function find_external_lnk(key,path,fetch)
   path = ' '
   if (key .eq. ' ') return
 
-  call getenv('OPTOOL_DATA',dir)
-  if (dir .eq. ' ') then
-     call getenv('HOME',home)
-     if (home .eq. ' ') return
-     dir = make_file_path(home,'.optool')
-  endif
+  call external_data_directory(dir)
+  if (dir .eq. ' ') return
   indexfile = make_file_path(dir,'lnk_index.txt')
   inquire (file=trim(indexfile),exist=there)
   if (.not. there) then
@@ -2426,6 +2426,63 @@ function find_external_lnk(key,path,fetch)
   close(unit=91)
   return
 end function find_external_lnk
+
+subroutine external_data_directory(dir)
+  ! Return in DIR the directory with the external lnk files: the one
+  ! named by the environment variable OPTOOL_DATA, or ~/.optool.
+  ! DIR is empty if neither can be found.
+  implicit none
+  character*500 :: dir,home,make_file_path
+  call getenv('OPTOOL_DATA',dir)
+  if (dir .eq. ' ') then
+     call getenv('HOME',home)
+     if (home .ne. ' ') dir = make_file_path(home,'.optool')
+  endif
+end subroutine external_data_directory
+
+subroutine update_external_data()
+  !
+  ! Download the current index of the external lnk files into the
+  ! directory where optool looks for these files.  This is what the
+  ! option -update-data does.  The lnk files themselves are downloaded
+  ! when they are used.
+  !
+  use IOunits
+  implicit none
+  character*500  :: dir,indexfile,make_file_path
+  character*1000 :: line
+  logical        :: ok,there
+  integer        :: n,ios
+
+  call external_data_directory(dir)
+  if (dir .eq. ' ') then
+     write(stde,'("ERROR: No directory for the data. Set the environment variable OPTOOL_DATA")')
+     call stoperror
+  endif
+  ! In a clone of the repository, git has to do this.
+  inquire (file=trim(make_file_path(dir,'.git/HEAD')),exist=there)
+  if (there) then
+     write(stde,'("ERROR: ",A," is a git repository.")') trim(dir)
+     write(stde,'("       Update it with   git pull")')
+     call stoperror
+  endif
+  indexfile = make_file_path(dir,'lnk_index.txt')
+  call download_external_data('lnk_index.txt',indexfile,ok)
+  if (.not. ok) then
+     write(stde,'("ERROR: Could not download the list of keys to ",A)') trim(indexfile)
+     call stoperror
+  endif
+  n = 0
+  open(unit=91,file=trim(indexfile),status='old',action='read',iostat=ios)
+  do while (ios .eq. 0)
+     read(91,'(A)',iostat=ios) line
+     if (ios .ne. 0) exit
+     line = adjustl(line)
+     if ((line .ne. ' ') .and. (line(1:1) .ne. '#')) n = n+1
+  enddo
+  close(unit=91)
+  write(stdo,'(I0," keys for external lnk files are now in ",A)') n,trim(indexfile)
+end subroutine update_external_data
 
 function looks_like_external_key(name)
   ! Check if NAME starts like the key of an external lnk file, with
@@ -2508,8 +2565,11 @@ subroutine download_external_data(relpath,dest,ok)
   cmd = "t='" // trim(dest) // "'.part.$$; mkdir -p '" // dest(1:i-1) // "' && " &
        // "curl -fsSL --connect-timeout 10 --max-time 300 -o ""$t"" '" // trim(url) // "' && " &
        // "mv ""$t"" '" // trim(dest) // "' || { rm -f ""$t""; exit 1; }"
+  stat = 1; cstat = 1
   call execute_command_line(trim(cmd),exitstat=stat,cmdstat=cstat)
   inquire (file=trim(dest),exist=ok)
+  ! DEST may be an older copy, so look at how the command went as well
+  ok = ok .and. (stat .eq. 0) .and. (cstat .eq. 0)
   if ((.not. ok) .and. (.not. quiet)) then
      write(stde,'("WARNING: Download failed.  Set OPTOOL_DATA_URL=none to turn downloading off.")')
   endif

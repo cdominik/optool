@@ -193,6 +193,8 @@ onto your binary path.
   information about option *=-OPT=*.
 + =-q= :: Reduce output to STDOUT to essential warnings and errors.
 + =-v= :: More verbose output to STDOUT.
++ =-update-data= :: Download the current list of keys for the
+  additional refractive index data, see [[#external-keys][appendix C.5]].
 
 ** Grain composition
 :PROPERTIES:
@@ -467,23 +469,10 @@ following format[fn:5]:
   imaginary parts of the refractive index, $n$ and $k$.
 
 We provide additional data ready for use with =optool= in [[https://github.com/cdominik/optool-additional-refind-data][a separate
-repository]]. You can use these files with a key instead of a path.
-The key puts the paper first, followed by the material: =optool
-posch2007-calcite-T300K= uses the file
-=Posch2007-carbonates/Calcite-T300K-Posch2007.lnk=.  All keys are
-listed in the file =lnk_index.txt= in the repository.  =optool= looks
-for the files in the directory =~/.optool=, or in the directory named
-by the environment variable =OPTOOL_DATA=.  A file that is not there
-is downloaded from GitHub into that directory, using the program
-=curl=, and so is the list of keys when you use such a key for the
-first time.  The download happens once for each file, and never for a
-name that does not look like one of these keys.  To work without
-network access, put a copy of the repository there (=git clone
-https://github.com/cdominik/optool-additional-refind-data ~/.optool=).
-Set the environment variable =OPTOOL_DATA_URL= to =none= to turn
-downloading off, or to another address to get the files from there.
-To get a new list of keys, delete the file =lnk_index.txt= in
-=~/.optool=.  Other resources are the [[https://www.astro.uni-jena.de/Laboratory/Database/databases.html][Jena database]], [[http://eodg.atm.ox.ac.uk/ARIA/][ARIA]] and original
+repository]].  These files can also be used with a key instead of a
+path, like in =optool posch2007-calcite-T300K=.  =optool= then gets the
+file from the repository when it is needed.  [[#external-keys][Appendix C.5]] describes
+how this works and what data there is.  Other resources are the [[https://www.astro.uni-jena.de/Laboratory/Database/databases.html][Jena database]], [[http://eodg.atm.ox.ac.uk/ARIA/][ARIA]] and original
 papers in the literature. Don't forget to add the line with
 $n_\lambda$ and \rho!  If that is not possible, =optool= will count
 the lines and you can specify the density after the mass fraction,
@@ -998,6 +987,61 @@ problematic only in the UV where electronic transitions kick in.
 #+ATTR_LATEX: :width 15.cm :options angle=0
 [[./maint/all_k.pdf]]
 
+** Keys for the additional refractive index data
+:PROPERTIES:
+:CUSTOM_ID: external-keys
+:END:
+
+The files in the [[https://github.com/cdominik/optool-additional-refind-data][repository with additional refractive index data]] can
+be used with a key instead of a path, just like the built-in
+materials (see also the section on [[#lnk-files][lnk files]]).  The key puts the paper
+first, followed by the material: =optool posch2007-calcite-T300K= uses
+the file =Posch2007-carbonates/Calcite-T300K-Posch2007.lnk=.  /If you
+use any of these files, you are required to cite the paper in which
+the data was published./
+
+- Where the files are :: =optool= looks for the files in the directory
+  =~/.optool=, or in the directory named by the environment variable
+  =OPTOOL_DATA=.
+- Download :: A file that is not there is downloaded from GitHub into
+  that directory, using the program =curl=, and so is the list of
+  keys when you use such a key for the first time.  The download
+  happens once for each file, and never for a name that does not look
+  like one of these keys.  Set the environment variable
+  =OPTOOL_DATA_URL= to =none= to turn downloading off, or to another
+  address to get the files from there.
+- Without network access :: Put a copy of the repository into that
+  directory: =git clone
+  https://github.com/cdominik/optool-additional-refind-data ~/.optool=
+- The list of keys :: All keys are in the file =lnk_index.txt= in the
+  repository, and the shell completion shows them once that file is
+  in the directory.  =optool -update-data= downloads the current list
+  into the directory.  Run it once to make the completion work, and
+  again when data has been added to the repository.  The =lnk= files
+  that are already there are not downloaded again.  In a copy of the
+  repository made with =git=, use =git pull= instead.
+
+The table shows what data there is.  Each row is one paper, with one
+key as an example and the values for which keys exist.  The
+repository grows independently of =optool=, so it may contain more
+than is listed here.  For each directory in the repository there is a
+=README= file with details about the data.
+
+#+ATTR_LATEX: :font \footnotesize :align l>{\raggedright}p{2.6cm}>{\raggedright}p{5.4cm}l
+| *Example key*                    | *Material*                           | *Keys exist for*                                                                                                                                                                                         | *Reference*  |
+|----------------------------------+--------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+--------------|
+| =curtis2005-h2o-T106K=           | Water ice                            | T = 106 to 176 K in steps of 10 K                                                                                                                                                                        | [[https://ui.adsabs.harvard.edu/abs/2005ApOpt..44.4102C][Curtis+05]]    |
+| =demyk2022-pyr-mg70-e30-T100K=   | Amorphous Mg and Mg-Fe silicates     | 12 samples: =sil-x35=, =sil-x40=, =pyr-mg100-x50a=, =pyr-mg100-x50b=, =pyr-mg90-e10=, =pyr-mg80-e20=, =pyr-mg70-e30=, =pyr-mg60-e40=, and the last four also with =r= at the end. T = 10, 100, 200, 300 K | [[https://ui.adsabs.harvard.edu/abs/2022A%26A...666A.192D][Demyk+22]]     |
+| =hudgins1993-h2o+ch4-20_1-T010K= | Ices and ice mixtures                | Pure ices =h2o=, =ch3oh=, =ch4=, =co2=, =ocs=, and 13 mixtures, written like =h2o+ch4-20_1= for H_{2}O:CH_4 = 20:1.  Several temperatures between 10 and 140 K, different for each ice                    | [[https://ui.adsabs.harvard.edu/abs/1993ApJS...86..713H][Hudgins+93]]   |
+| =jones2012-themis-e+0.10=        | Hydrogenated amorphous carbon        | 14 values of the band gap in eV, from =e-0.10= to =e+2.67=                                                                                                                                               | [[https://ui.adsabs.harvard.edu/abs/2012A%26A...540A...2J][Jones 12]]     |
+| =khare1984-tholins=              | Tholins                              |                                                                                                                                                                                                          | [[https://ui.adsabs.harvard.edu/abs/1984Icar...60..127K][Khare+84]]     |
+| =koike1990-serpentine=           | Phyllosilicates                      | =serpentine=, =montmorillonite=                                                                                                                                                                          | [[https://ui.adsabs.harvard.edu/abs/1990MNRAS.246..332K][Koike+90]]     |
+| =posch2003-brookite=             | TiO_2                                |                                                                                                                                                                                                          | [[https://ui.adsabs.harvard.edu/abs/2003ESASP.511..141P][Posch+03]]     |
+| =posch2007-calcite-T300K=        | Carbonates                           | =calcite=, =dolomite=. T = 10, 100, 200, 300 K.  With =-epara= or =-eperp= after the mineral for a single crystal axis, without it for the 1:2 mix of the two                                            | [[https://ui.adsabs.harvard.edu/abs/2007ApJ...668..993P][Posch+07]]     |
+| =querry1987-illite=              | Phyllosilicates                      | =illite=, =kaolinite=, =montmorillonite=                                                                                                                                                                 | Querry 87    |
+| =suto2006-for-c-T050K=           | Crystalline forsterite               | T = 50, 100, 150, 200, 295 K.  With =-b1u=, =-b2u= or =-b3u= at the end for a single crystal axis, without it for the 1:1:1 mix of the three                                                             | [[https://ui.adsabs.harvard.edu/abs/2006MNRAS.370.1599S][Suto+06]]      |
+| =zeidler2011-rutile=             | Titanium oxides                      | =anatase=, =rutile=, =perovskite=                                                                                                                                                                        | [[https://ui.adsabs.harvard.edu/abs/2011A%26A...526A..68Z][Zeidler+11]]   |
+
 #+LaTeX: \newpage
 * Internals
 :PROPERTIES:
@@ -1183,6 +1227,8 @@ We are indebted to
 * Bibliography
 #+LATEX: \footnotesize
 - Birnstiel, T. et al. 2018, ApJL 869, L45
+- Curtis, D. et al. 2005, Applied Optics 44, 4102
+- Demyk, K. et al. 2022, A&A 666, A192
 - Bohren, C.F. and Huffman, D.R. 1998, Wiley-VCH, \\
   /Absorption and Scattering of Light by Small Particles/
 - Draine, B. 2003, ApJ 598, 1017
@@ -1196,7 +1242,10 @@ We are indebted to
 - Hovenier, J., 2004, [[https://ui.adsabs.harvard.edu/abs/2004nsm..rept....1H][Report available on ADS]].
 - Hudgins, D. et al. 1993, ApJS 86, 713
 - Jäger, C. et al. 1998, A&A 339, 904
+- Jones, A. 2012, A&A 540, A2
+- Khare, B. et al. 1984, Icarus 60, 127
 - Kitamura, R. et al. 2007, Applied Optics 46,33, p. 8118
+- Koike, C. and Shibai, H. 1990, MNRAS 246, 332
 - Koike, C. et al. 1995, Icarus 114, 203
 - Laor, A. and Draine, B. 1993, ApJ 402, 441
 - Leinonen, J. 2014, Optics Express 22, 1655
@@ -1210,7 +1259,11 @@ We are indebted to
 - Mutschke, H. et al. 2004, A&A 423, 983
 - Okuzumi, S. et al. 2009,  ApJ 707, 1247
 - Palumbo, E. et al. 2006, PCCP 8, 279
+- Posch, Th. et al. 2003, ESA SP-511, 141
+- Posch, Th. et al. 2007, ApJ 668, 993
 - Preibisch, Th. et al. 1993, A&A 279, 577
+- Querry, M. 1987, Report CRDEC-CR-88009, US Army, Aberdeen, \\
+  /Optical Constants of Minerals and Other Materials from the Millimeter to the Ultraviolet/
 - de Rooij W. and van der Stap, C. 1984, A&A 131, 237
 - Steyer, T. 1974, PhD Thesis, The University of Arizona
 - Suto, H. et al. 2006, MNRAS 370, 1599
@@ -1221,6 +1274,7 @@ We are indebted to
 - Warren, S. and Brandt, R. 2008, JGRD,113, D14220
 - Warren, S. 1986, Applied Optics 25, 2650
 - Woitke, P. et al. 2016, A&A 586, A103
+- Zeidler, S. et al. 2011, A&A 526, A68
 - Zubko, V. et al. 1996, MNRAS 282, 1321
 
 # Start of Setup

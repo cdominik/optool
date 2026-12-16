@@ -14,7 +14,7 @@
 # Put this file onto your execution path, make sure it is marked as
 # executable.
 #
-# For bash, istall the script with this command (e.g. in .bashrc):
+# For bash, install the script with this command (e.g. in .bashrc):
 #
 #   % complete -C optool-complete optool
 #
@@ -58,7 +58,7 @@
               -l -lmin -lmax -nl -nlam
               -o -s -scat -scatter -sp -sparse -d -chop
               -radmc -radmc3d -fits -print -tex
-              -w -wgrid -b -blendonly -feature);
+              -w -wgrid -b -blendonly -feature -update-data);
 
 @materials =
   qw(pyr pyr-mg100 pyr-mg95 pyr-mg80 pyr-mg70 pyr-mg60 pyr-mg50 pyr-mg40
@@ -137,6 +137,14 @@ if ($s =~ /^-/) {
   @ext = grep { /^\Q$s\E/ } getexternalkeys() if $s ne "";
   @fls = getfiles($s) if $s ne "";
   @res = (@mat,@ext,@fls);
+  if (not @res and $noindex and $ENV{"OPTOOL_DATA_URL"} ne "none") {
+    # Nothing to offer, and it could be because the list of the
+    # external keys is not there.  Say how to get it.
+    # The message goes below the command line.  After it, show the
+    # command line again, because the shell does not do that.
+    print STDERR "\n[No list of keys for the additional lnk data. To get it, run: optool -update-data]\n";
+    print STDERR $cmdline if $pos >= length($cmdline);
+  }
 }
 
 #-------------------------------------------------------------
@@ -150,8 +158,11 @@ sub getexternalkeys {
   # The keys in the index of the external lnk files, if there is one
   my $dir = $ENV{"OPTOOL_DATA"};
   $dir = "$ENV{HOME}/.optool" unless defined($dir) and $dir ne "";
-  my @keys;
-  open(my $fh,"<","$dir/lnk_index.txt") or return ();
+  my (@keys,$fh);
+  if (not open($fh,"<","$dir/lnk_index.txt")) {
+    $noindex = 1;
+    return ();
+  }
   while (<$fh>) {
     next if /^\s*(#|$)/;
     push @keys,(split)[0];
