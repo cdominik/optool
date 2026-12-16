@@ -334,7 +334,7 @@ def find_source(material, optool):
             with open(os.path.join(datadir, "lnk_index.txt")) as f:
                 for line in f:
                     w = line.split()
-                    if len(w) == 2 and w[0].lower() == material.lower():
+                    if len(w) >= 2 and w[0][0] != "#" and w[0].lower() == material.lower():
                         path = os.path.join(datadir, w[1])
         except OSError:
             pass

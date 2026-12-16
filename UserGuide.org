@@ -193,7 +193,8 @@ onto your binary path.
 + =-q= :: Reduce output to STDOUT to essential warnings and errors.
 + =-v= :: More verbose output to STDOUT.
 + =-update-data= :: Download the current list of keys for the
-  additional refractive index data, see [[#external-keys][appendix C.5]].
+  additional refractive index data, and get the files again that were
+  downloaded earlier and have changed since, see [[#external-keys][appendix C.5]].
 
 ** Grain composition
 :PROPERTIES:
@@ -1021,9 +1022,14 @@ the data was published./
   repository, and the shell completion shows them once that file is
   in the directory.  =optool -update-data= downloads the current list
   into the directory.  Run it once to make the completion work, and
-  again when data has been added to the repository.  The =lnk= files
-  that are already there are not downloaded again.  In a copy of the
+  again when data has been added to the repository.  In a copy of the
   repository made with =git=, use =git pull= instead.
+- Changed files :: A file that was downloaded is never changed by a
+  normal run of =optool=.  When a file in the repository is corrected,
+  =optool -update-data= gets it again: the list has a version for each
+  file, and the files in the directory whose version has changed are
+  replaced.  =optool= names each file it replaces, and keeps the old
+  one with =.old= added to its name.
 
 The table shows what data there is.  Each row is one paper, with one
 key as an example and the values for which keys exist.  The

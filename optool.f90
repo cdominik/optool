@@ -2355,11 +2355,11 @@ function find_external_lnk(key,path,fetch)
   character*(*)  :: key
   character*500  :: path
   logical        :: fetch,find_external_lnk
-  character*500  :: dir,indexfile,make_file_path,k,p
+  character*500  :: dir,indexfile,make_file_path,k,p,t
   character*1000 :: line
   character*500  :: lowercase_string
-  logical        :: there,looks_like_external_key
-  integer        :: l,ios
+  logical        :: there,looks_like_external_key,external_path_ok
+  integer        :: ios
 
   find_external_lnk = .false.
   path = ' '
@@ -2382,18 +2382,13 @@ function find_external_lnk(key,path,fetch)
   do
      read(91,'(A)',iostat=ios) line
      if (ios .ne. 0) exit
-     line = adjustl(line)
-     if ((line .eq. ' ') .or. (line(1:1) .eq. '#')) cycle
-     l = index(line,' ')
-     k = line(1:l-1)
-     p = adjustl(line(l:))
+     call split_index_line(line,k,p,t)
+     if (k .eq. ' ') cycle
      if (lowercase_string(k) .ne. lowercase_string(key)) cycle
      ! This is the line we are looking for
      close(unit=91)
      ! The index may come from the network, so be careful with the path
-     if ((verify(trim(p),'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ' &
-          // '0123456789-_+=:./') .ne. 0) .or. (index(p,'..') .ne. 0) &
-          .or. (p(1:1) .eq. '/') .or. (p(1:1) .eq. '-') .or. (p .eq. ' ') &
+     if ((.not. external_path_ok(p)) &
           .or. (len_trim(dir)+len_trim(p)+1 .gt. len(path))) then
         if (fetch) then
            write(stde,'("ERROR: Cannot use the path for key ",A," in ",A)') trim(key),trim(indexfile)
@@ -2440,19 +2435,67 @@ subroutine external_data_directory(dir)
   endif
 end subroutine external_data_directory
 
+subroutine split_index_line(line,key,path,version)
+  ! Split a line of the index of the external lnk files into the key,
+  ! the path of the file, and the version of the file.  The version is
+  ! empty in an index written before optool 2.2.  KEY is empty for a
+  ! comment or an empty line.
+  implicit none
+  character*(*)  :: line,key,path,version
+  character*1000 :: rest
+  integer        :: l
+  key = ' '; path = ' '; version = ' '
+  rest = adjustl(line)
+  if ((rest .eq. ' ') .or. (rest(1:1) .eq. '#')) return
+  l = index(rest,' ')
+  key  = rest(1:l-1)
+  rest = adjustl(rest(l:))
+  if (rest .eq. ' ') return
+  l = index(rest,' ')
+  path = rest(1:l-1)
+  rest = adjustl(rest(l:))
+  if (rest .eq. ' ') return
+  l = index(rest,' ')
+  version = rest(1:l-1)
+end subroutine split_index_line
+
+function external_path_ok(p)
+  ! Check the path of a file in the index of the external lnk files.
+  ! The index may come from the network, and the path is used for a
+  ! file name and in a URL.
+  implicit none
+  character*(*) :: p
+  logical       :: external_path_ok
+  external_path_ok = .not. ( &
+       (verify(trim(p),'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ' &
+       // '0123456789-_+=:./') .ne. 0) .or. (index(p,'..') .ne. 0) &
+       .or. (p(1:1) .eq. '/') .or. (p(1:1) .eq. '-') .or. (p .eq. ' '))
+end function external_path_ok
+
 subroutine update_external_data()
   !
   ! Download the current index of the external lnk files into the
-  ! directory where optool looks for these files.  This is what the
-  ! option -update-data does.  The lnk files themselves are downloaded
+  ! directory where optool looks for these files, and bring the lnk
+  ! files that are already in that directory up to date.  This is
+  ! what the option -update-data does.  Other lnk files are downloaded
   ! when they are used.
+  !
+  ! The index has a version for each file.  A file that is here is
+  ! downloaded again if its version in the new index differs from the
+  ! one in the old index, or if the old version is not known.  If the
+  ! content did change, the old file is kept with .old added to the
+  ! name.  The new index is put into place only when all of this
+  ! worked, so that after a failure, the next run tries again.
   !
   use IOunits
   implicit none
-  character*500  :: dir,indexfile,make_file_path
+  character*500  :: dir,indexfile,newindex,make_file_path
+  character*500  :: k,p,t,path,newfile
+  character*500, allocatable :: oldpath(:),oldversion(:)
   character*1000 :: line
-  logical        :: ok,there
-  integer        :: n,ios
+  character*4000 :: cmd
+  logical        :: ok,there,known,external_path_ok
+  integer        :: n,ios,nold,nnew,i,stat,cstat,nupdated,nchecked,nfailed
 
   call external_data_directory(dir)
   if (dir .eq. ' ') then
@@ -2467,21 +2510,115 @@ subroutine update_external_data()
      call stoperror
   endif
   indexfile = make_file_path(dir,'lnk_index.txt')
-  call download_external_data('lnk_index.txt',indexfile,ok)
+  newindex  = trim(indexfile) // '.new'
+
+  ! Remember the files and versions in the index we have now
+  nold = 0
+  do i=1,2
+     ! First count the lines, then read them
+     if (i .eq. 2) allocate(oldpath(nold+1),oldversion(nold+1))
+     n = 0
+     open(unit=91,file=trim(indexfile),status='old',action='read',iostat=ios)
+     do while (ios .eq. 0)
+        read(91,'(A)',iostat=ios) line
+        if (ios .ne. 0) exit
+        call split_index_line(line,k,p,t)
+        if (k .eq. ' ') cycle
+        n = n+1
+        if (i .eq. 2) then
+           oldpath(n) = p; oldversion(n) = t
+        endif
+     enddo
+     close(unit=91,iostat=ios)
+     nold = n
+  enddo
+
+  call download_external_data('lnk_index.txt',newindex,ok)
   if (.not. ok) then
      write(stde,'("ERROR: Could not download the list of keys to ",A)') trim(indexfile)
      call stoperror
   endif
-  n = 0
-  open(unit=91,file=trim(indexfile),status='old',action='read',iostat=ios)
+
+  ! Go through the new index, and look at the files that are here
+  nnew = 0; nupdated = 0; nchecked = 0; nfailed = 0
+  open(unit=91,file=trim(newindex),status='old',action='read',iostat=ios)
   do while (ios .eq. 0)
      read(91,'(A)',iostat=ios) line
      if (ios .ne. 0) exit
-     line = adjustl(line)
-     if ((line .ne. ' ') .and. (line(1:1) .ne. '#')) n = n+1
+     call split_index_line(line,k,p,t)
+     if (k .eq. ' ') cycle
+     nnew = nnew+1
+     ! Is this file in the old index, and with which version?
+     known = .false.
+     do i=1,nold
+        if (oldpath(i) .eq. p) then
+           known = (oldversion(i) .ne. ' ') .and. (oldversion(i) .eq. t)
+           oldpath(i) = ' '      ! still in the index
+           exit
+        endif
+     enddo
+     if (known) cycle
+     if (.not. external_path_ok(p)) cycle
+     if (len_trim(dir)+len_trim(p)+5 .gt. len(path)) cycle
+     path = make_file_path(dir,trim(p))
+     inquire (file=trim(path),exist=there)
+     if (.not. there) cycle
+     ! We have this file, and it may have changed.  Get it again.
+     nchecked = nchecked+1
+     newfile  = trim(path) // '.new'
+     call download_external_data(trim(p),newfile,ok)
+     if (.not. ok) then
+        nfailed = nfailed+1
+        write(stde,'("WARNING: Could not download ",A)') trim(p)
+        cycle
+     endif
+     ! Exit status 0: same content.  3: the file was replaced.
+     cmd = "if cmp -s '" // trim(path) // "' '" // trim(newfile) // "'; then " &
+          // "rm -f '" // trim(newfile) // "'; else " &
+          // "mv -f '" // trim(path) // "' '" // trim(path) // ".old' && " &
+          // "mv -f '" // trim(newfile) // "' '" // trim(path) // "' && exit 3; exit 1; fi"
+     stat = 1; cstat = 1
+     call execute_command_line(trim(cmd),exitstat=stat,cmdstat=cstat)
+     if ((cstat .eq. 0) .and. (stat .eq. 3)) then
+        nupdated = nupdated+1
+        write(stdo,'("Updated ",A)') trim(path)
+        write(stdo,'("   The old file is kept as ",A,".old")') trim(path)
+     else if ((cstat .ne. 0) .or. (stat .ne. 0)) then
+        nfailed = nfailed+1
+        write(stde,'("WARNING: Could not replace ",A)') trim(path)
+     endif
   enddo
   close(unit=91)
-  write(stdo,'(I0," keys for external lnk files are now in ",A)') n,trim(indexfile)
+
+  ! Files of the old index that are not in the new one
+  do i=1,nold
+     if ((oldpath(i) .eq. ' ') .or. (.not. external_path_ok(oldpath(i)))) cycle
+     if (len_trim(dir)+len_trim(oldpath(i))+1 .gt. len(path)) cycle
+     path = make_file_path(dir,trim(oldpath(i)))
+     inquire (file=trim(path),exist=there)
+     if (there) write(stdo,'("No longer in the list, but the file is still here: ",A)') trim(path)
+  enddo
+  deallocate(oldpath,oldversion)
+
+  if (nfailed .gt. 0) then
+     cmd = "rm -f '" // trim(newindex) // "'"
+     call execute_command_line(trim(cmd),exitstat=stat,cmdstat=cstat)
+     write(stde,'("ERROR: Not all files could be updated (",I0," failed), so the list of")') nfailed
+     write(stde,'("       keys is still the old one.  Try again later.")')
+     call stoperror
+  endif
+  cmd = "mv -f '" // trim(newindex) // "' '" // trim(indexfile) // "'"
+  stat = 1; cstat = 1
+  call execute_command_line(trim(cmd),exitstat=stat,cmdstat=cstat)
+  if ((stat .ne. 0) .or. (cstat .ne. 0)) then
+     write(stde,'("ERROR: Could not write ",A)') trim(indexfile)
+     call stoperror
+  endif
+  write(stdo,'(I0," keys for external lnk files are now in ",A)') nnew,trim(indexfile)
+  if (nchecked .gt. 0) then
+     write(stdo,'("Checked the lnk files that are here: ",I0," downloaded again, ",I0," had changed.")') &
+          nchecked,nupdated
+  endif
 end subroutine update_external_data
 
 function looks_like_external_key(name)
