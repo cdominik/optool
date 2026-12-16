@@ -199,14 +199,14 @@ subroutine manual(what)
      write(*,'("   -v ")')
      write(*,'("        More verbose output to STDOUT.")')
   endif
-  if((what.eq.'-update-data').or.(what.eq.'all')) then
+  if((what.eq.'-update-data').or.(what.eq.'-update-data-force').or.(what.eq.'all')) then
      write(*,'("   -update-data ")')
      write(*,'("        Download the current list of keys for the additional refractive")')
      write(*,'("        index data, and get the files again that were downloaded earlier")')
      write(*,'("        and have changed since, see [appendix C.5].")')
   endif
-  if((what.eq.'-force-update-data').or.(what.eq.'all')) then
-     write(*,'("   -force-update-data ")')
+  if((what.eq.'-update-data').or.(what.eq.'-update-data-force').or.(what.eq.'all')) then
+     write(*,'("   -update-data-force ")')
      write(*,'("        Like  -update-data , but get all files again that were")')
      write(*,'("        downloaded earlier.")')
      write(*,'("")')
@@ -1038,7 +1038,7 @@ subroutine manual(what)
      write(*,'("        file, and the files in the directory whose version has changed")')
      write(*,'("        are replaced.   optool  names each file it replaces, and keeps")')
      write(*,'("        the old one with  .old  added to its name.   optool")')
-     write(*,'("        -force-update-data  does this for all files in the directory,")')
+     write(*,'("        -update-data-force  does this for all files in the directory,")')
      write(*,'("        also for the ones whose version has not changed.  Use it when a")')
      write(*,'("        file was damaged or edited.")')
      write(*,'("")')

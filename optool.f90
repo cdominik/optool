@@ -49,7 +49,7 @@ subroutine usage()
   write(stdo,'("-q; -v; -err              Quiet or more verbose on STDOUT//exit code 1 on fail")')
   write(stdo,'("-xlim XLIM                Switch to Mie for speed at x=XLIM")')
   write(stdo,'("-update-data              Get the current list of keys for additional lnk data")')
-  write(stdo,'("-force-update-data        Same, and get all downloaded lnk files again")')
+  write(stdo,'("-update-data-force        Same, and get all downloaded lnk files again")')
   write(stdo,'("===============================================================================")')
 end subroutine usage
 
@@ -302,7 +302,7 @@ program optool
      case('-update-data')
         call update_external_data(.false.); stop
 
-     case('-force-update-data')
+     case('-update-data-force')
         call update_external_data(.true.); stop
 
         ! ----------------------------------------------------------------------
