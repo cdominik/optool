@@ -47,6 +47,23 @@ in microns
 Python cannot read the headers.  I should check if Fortran actually can!?
 *** TODO propagate rho to fits and write it there?
 ** DONE Add an amorphous water ice
+** TODO Spheroids in a single orientation, for aligned grains
+This was stage 3 of the plan for =-spheroid=, and it was parked: cross
+sections that depend on the angle between the axis of the grain and
+the light, for polarization by aligned grains, for example as input
+for RADMC-3D.  The plan was in =NOTES-tmatrix-spheroids.org=, which
+is gone from the tree, see =git show a56267d:NOTES-tmatrix-spheroids.org=.
+- The code is prepared for it.  =tmatrix_spheroid= returns the
+  complete T-matrix, which does not depend on the orientation.
+  =tmatrix_scattering_matrix= in =optool_spheroid.f90= starts from the
+  amplitude matrix for a single orientation and then takes the
+  average.
+- Still needed: a routine that does not take that average, and an
+  output format (check what RADMC-3D wants for aligned grains).
+- Large grains: beyond =-xlim_sph= we use an approximation with
+  spheres that knows nothing about the orientation.  Grains much
+  smaller than the wavelength are easy, with the polarizabilities
+  along the axes.
 * Undocumented features
 ** Tools
 + =-b= :: Just interpolate and extrapolate the refractive index data

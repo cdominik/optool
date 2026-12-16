@@ -158,7 +158,6 @@ optool astrodust -a 0.005 0.25 -spheroid 1.4
 # DSHARP
 # astrosil 0.3291 h2o 0.2 tro 0.0743 org 0.3966 -p 0
 
-#+LATEX: \clearpage
 * Installation
 :PROPERTIES:
 :CUSTOM_ID: compilation
@@ -450,7 +449,7 @@ troilite \fbox{tro} (Birnstiel+ 2018).
 
 [fn:4] See [[#crystalline_mixing][appendix C.1]] about the treatment of crystalline materials.
 
-[fn:14] Not a laboratory material, but a complete grain model. Use it alone and with =-spheroid 1.4= or =-mie=, see [[#astrodust][appendix C.2]].
+[fn:14] Not a laboratory material, but a complete grain model. Use it alone and with =-spheroid 1.4=, see [[#astrodust][appendix C.2]].
 
 ** External refractory index files (=lnk= files)
 :PROPERTIES:
@@ -806,13 +805,6 @@ F_{34} \propto \mathrm{Im}\left(S_2 S_1^*\right) \quad .
 This is the convention that [[http://www.ita.uni-heidelberg.de/~dullemond/software/radmc-3d/][RADMC-3D]] expects in its input files.  Note
 that other books and codes define $F_{34}$ with the opposite sign.
 
-Up to version 1.10, =optool= wrote $F_{34}$ with the opposite sign
-for all methods except MMF.  In addition, the elements $F_{33}$,
-$F_{34}$, and $F_{44}$ computed with DHS were too small by a factor
-of 2.  Both problems are fixed in version 2.0.  If you have used these
-matrix elements, for example for circular polarization or for
-polarization in multiple scattering, you should redo the computation.
-
 ** Forward-scattering peak
 :PROPERTIES:
 :CUSTOM_ID: forward-scattering-peak
@@ -921,35 +913,19 @@ pmix = (px+py+pz)/3.
 :CUSTOM_ID: astrodust
 :END:
 
-The material =astrodust= is different from all the
-other built-in materials.  It is not a laboratory material, but a
-complete model for the grains in the diffuse ISM (Draine & Hensley
-2021, Hensley & Draine 2023).  Silicates, carbonaceous material,
-oxides and voids are already mixed in, and the dielectric function was
-solved for, so that oblate spheroids with an axis ratio of 1.4:1
-reproduce the observed opacity of the diffuse ISM.  The built-in
-dataset is the one used by the Astrodust+PAH model: porosity P=0.2, no
-metallic iron, density 2.74 g/cm^3 (the 20% vacuum is already part of
-the dielectric function).  It is taken from the [[https://doi.org/10.34770/9ypp-dv78][data release]] of Draine
-& Hensley (2021), which is distributed under the CC BY 4.0 license.
-This has consequences for how the material should be used in =optool=:
-- Use it with =-spheroid 1.4=, the shape it was derived for.  This
-  reproduces the cross sections tabulated by Draine & Hensley.  With
-  =-mie=, which is faster, the absorption opacity of 0.1\mu{}m grains
-  is still within about 6% at all wavelengths (the ratio is 0.94
-  beyond 30\mu{}m).  With the default DHS shape distribution
-  (f_max=0.8), the opacity is 10-20% too high between 1 and 8\mu{}m,
-  up to a factor 2.2 too high between 8 and 30\mu{}m, and a factor 2.6
-  too high beyond about 50\mu{}m.
-- Do not add porosity with =-p=.  Draine & Hensley derived a separate
-  dielectric function for each porosity, and applying =-p= is not
-  equivalent: their P=0 dataset with =-p 0.2= ends up as much as a
-  factor 1.7 above the P=0.2 dataset in the far-infrared.
-- Use it alone, do not mix it with other materials, and do not add a
-  mantle.  The same holds for =-mmf= and =-cde=, and for spheroids
-  with a different axis ratio.
-=optool= prints a warning in each of these cases, but will do the
-computation anyway.
+The material =astrodust= is different from all the other built-in
+materials.  It is not a laboratory material, but a model for the
+grains in the diffuse ISM (Draine & Hensley 2021, Hensley &
+Draine 2023), in which silicates, carbonaceous material, oxides and
+voids are already mixed in, and the dielectric function was fitted so
+that oblate spheroids with an axis ratio of 1.4:1 reproduce the
+observed opacity of the diffuse ISM.  The built-in dataset is the one
+used by the Astrodust+PAH model: porosity p=0.2, no metallic iron,
+density 2.74 g/cm^3 (the 20% vacuum is already part of the dielectric
+function). This has consequences for how the material should be used
+in =optool=: use it with =-spheroid 1.4=, the shape it was derived
+for. Do not specify a porosity, p=0.2 is built into the material. Use
+it alone, do not mix it with other materials, and do not add a mantle.
 
 ** How to ingest refractive index data for another material
 :PROPERTIES:
@@ -992,7 +968,7 @@ problematic only in the UV where electronic transitions kick in.
 :CUSTOM_ID: external-keys
 :END:
 
-The files in the [[https://github.com/cdominik/optool-additional-refind-data][repository with additional refractive index data]] can
+The files in the [[https://github.com/cdominik/optool-additional-refind-data][GitHub repository with additional refractive index data]] can
 be used with a key instead of a path, just like the built-in
 materials (see also the section on [[#lnk-files][lnk files]]).  The key puts the paper
 first, followed by the material: =optool posch2007-calcite-T300K= uses
@@ -1011,8 +987,8 @@ the data was published./
   =OPTOOL_DATA_URL= to =none= to turn downloading off, or to another
   address to get the files from there.
 - Without network access :: Put a copy of the repository into that
-  directory: =git clone
-  https://github.com/cdominik/optool-additional-refind-data ~/.optool=
+  directory: \\
+  =git clone https://github.com/cdominik/optool-additional-refind-data ~/.optool=
 - The list of keys :: All keys are in the file =lnk_index.txt= in the
   repository, and the shell completion shows them once that file is
   in the directory.  =optool -update-data= downloads the current list
