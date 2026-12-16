@@ -82,7 +82,7 @@ bindir	      = ${HOME}/bin
 # make actions 
 all:		$(PROGRAM)
 install:	$(PROGRAM)
-		cp optool$(EXE_EXT) optool2tex optool-complete $(bindir)
+		cp optool$(EXE_EXT) optool2tex optool-complete optool-inspect $(bindir)
 
 full:;		make multi=true
 multi:;		make multi=true

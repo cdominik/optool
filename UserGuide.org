@@ -490,6 +490,34 @@ index on the command line, like this: =optool 1.57:0.56:2.08 -l 0.74
 a material with a density of 2.08g/cm^3, and the computation of the
 scattering matrix will be done at a wavelength of 0.74\mu{}m.
 
+** A quick look at a material
+:PROPERTIES:
+:CUSTOM_ID: inspect
+:END:
+
+The program =optool-inspect= makes a plot on a single page that shows
+what a material does: =optool-inspect posch2007-calcite-T300K= writes
+the file =inspect-posch2007-calcite-T300K.pdf=.  The material can be
+anything that =optool= accepts, a built-in key, a key for the
+additional data, or the path to an =lnk= file.  The page shows
+- the refractive index $n$ and $k$,
+- the absorption and the scattering opacity for single grain sizes
+  from 0.01\mu{}m to 1mm,
+- the opacities for a size distribution like in the interstellar
+  medium (0.005 to 0.25\mu{}m) and for one like in a disk (0.05\mu{}m
+  to 1mm),
+- some numbers, like the density, the absorption opacity at a few
+  wavelengths and the slope of the opacity between 1 and 3mm.
+Where =optool= had to extrapolate $n$ and $k$ beyond the wavelength
+range of the data, the background of the plots is gray.  Gray lines
+show a second material for comparison, and the numbers include the
+ratio to it.  This is =pyr-mg70= for silicates, =c-z= for carbon and
+=h2o-w= for ices, according to the class in the header of the =lnk=
+file, or the material given with =-ref=.  The grains are compact spheres, or, with =-dhs=, the
+standard DHS grains of =optool=.  =optool-inspect -man= describes all
+options.  The program is written in Python and needs the modules
+=numpy= and =matplotlib=.
+
 * Output files
 :PROPERTIES:
 :CUSTOM_ID: output-files

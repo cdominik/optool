@@ -40,6 +40,7 @@ subroutine GetAndRegridLNK(input,grid,e1,e2,n,loglog,rho)
 
   character*500 input
   character*500 line
+  character*12  num(3)
   real (KIND=dp),allocatable :: x(:),y1(:),y2(:)
   integer n0,i0,nn,nd
   logical loglog
@@ -291,6 +292,21 @@ subroutine GetAndRegridLNK(input,grid,e1,e2,n,loglog,rho)
         sect1  = log10(y1(n0-1))
         slope2 = log10(y2(n0)/y2(n0-1)) / log10(x(n0)/x(n0-1))
         sect2  = log10(y2(n0-1))
+        ! The slopes come from only two data points.  If the data is
+        ! noisy there, the extrapolation can run away.  Warn about it.
+        ! Not if the grid ends just a little beyond the data.
+        if (grid(n).gt.1.1d0*x(n0) .and. .not.quiet .and. &
+             (abs(slope1).gt.1d0 .or. slope2.gt.1d0 .or. slope2.lt.-5d0)) then
+           write(num(1),'(1p,g10.4)') x(n0)
+           write(num(2),'(1p,g10.3)') slope1
+           write(num(3),'(1p,g10.3)') slope2
+           write(stde,'("WARNING: n and k are extrapolated with an extreme slope, for")')
+           write(stde,'("         ",A)') trim(input)
+           write(stde,'("         Beyond ",A," micron, the powerlaw slopes are ",A," (n) and ",A," (k),")') &
+                trim(adjustl(num(1))),trim(adjustl(num(2))),trim(adjustl(num(3)))
+           write(stde,'("         taken from the last two data points.  The values at long")')
+           write(stde,'("         wavelengths may be meaningless.")')
+        endif
         do j=i,n
            dist  = log10(grid(j)/x(n0-1))
            e1(j) = 10d0**(slope1*dist + sect1)
@@ -12983,6 +12999,7 @@ subroutine h2o_a(l_lnk,n_lnk,k_lnk,nlam,rho)
   ! 
   ! Name:        H2O
   ! State:       amorphous
+  ! Class:       Ices
   ! Formula:     H_{2}O
   ! ADS-link:    https://ui.adsabs.harvard.edu/abs/1993ApJS...86..713H
   ! BibTeX-key:  1993ApJS...86..713H

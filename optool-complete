@@ -34,6 +34,16 @@
 #
 #   % complete -c optool -f -a '(begin; set -lx COMP_SHELL fish; set -lx COMP_LINE (commandline); set -lx COMP_POINT (commandline -C); optool-complete; end)'
 #
+# The program optool-inspect, which makes an overview plot for a
+# material, is completed by this script as well.  Add its name at the
+# end of the command for bash or zsh, like this
+#
+#   % complete -C optool-complete optool optool-inspect
+#   % compctl -K _optoolcompleter optool optool-inspect
+#
+# and for tcsh and fish, repeat the command with optool-inspect in the
+# place of optool.
+#
 # The keys for the external lnk files of the repository
 # optool-additional-refind-data are completed as well, if the list
 # of these keys, the file lnk_index.txt, is in the directory named by
@@ -76,6 +86,8 @@
 
 @printvars = qw(kabs a ksca s kext e gsca g lnk m fmat f pol p ?);
 
+@inspectoptions = qw(-ref -o -dhs -show -nlam -q -man -h);
+
 #-------------------------------------------------------------
 # Check what we have on the command line, shell dependent
 #-------------------------------------------------------------
@@ -110,7 +122,21 @@ $opt = (grep { /^-[a-zA-Z]/ } @words)[-1];
 #-------------------------------------------------------------
 # Compute completion values
 #-------------------------------------------------------------
-if ($s =~ /^-/) {
+($command = $words[0]) =~ s/.*\///;
+if ($command eq "optool-inspect") {
+  # The command line of optool-inspect:  a material and a few options
+  if ($s =~ /^-/) {
+    @res = grep { /^\Q$s\E/ } @inspectoptions;
+  } elsif ($p eq "-o") {
+    @res = getfiles($s);
+  } elsif ($p ne "-nlam") {
+    @res = grep { /^\Q$s\E/ } @materials;
+    push @res, grep { /^\Q$s\E/ } "none" if $p eq "-ref";
+    push @res, grep { /^\Q$s\E/ } getexternalkeys() if $s ne "";
+    push @res, getfiles($s) if $s ne "";
+    hint_no_index() if not @res;
+  }
+} elsif ($s =~ /^-/) {
   # Complete command line options ofter "-"
   @res = grep { /^$s/ } @options;
 } elsif ($p =~ /^-h(elp)?/) {
@@ -137,14 +163,7 @@ if ($s =~ /^-/) {
   @ext = grep { /^\Q$s\E/ } getexternalkeys() if $s ne "";
   @fls = getfiles($s) if $s ne "";
   @res = (@mat,@ext,@fls);
-  if (not @res and $noindex and $ENV{"OPTOOL_DATA_URL"} ne "none") {
-    # Nothing to offer, and it could be because the list of the
-    # external keys is not there.  Say how to get it.
-    # The message goes below the command line.  After it, show the
-    # command line again, because the shell does not do that.
-    print STDERR "\n[No list of keys for the additional lnk data. To get it, run: optool -update-data]\n";
-    print STDERR $cmdline if $pos >= length($cmdline);
-  }
+  hint_no_index() if not @res;
 }
 
 #-------------------------------------------------------------
@@ -154,6 +173,16 @@ if ($s =~ /^-/) {
 print join("\n",@res),"\n" if @res;
 
 # -------------------------------------------------------------
+sub hint_no_index {
+  # We have nothing to offer, and it could be because the list of the
+  # external keys is not there.  Say how to get it.
+  return unless $noindex and $ENV{"OPTOOL_DATA_URL"} ne "none";
+  # The message goes below the command line.  After it, show the
+  # command line again, because the shell does not do that.
+  print STDERR "\n[No list of keys for the additional lnk data. To get it, run: optool -update-data]\n";
+  print STDERR $cmdline if $pos >= length($cmdline);
+}
+
 sub getexternalkeys {
   # The keys in the index of the external lnk files, if there is one
   my $dir = $ENV{"OPTOOL_DATA"};

@@ -152,6 +152,10 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        by the environment variable =OPTOOL_DATA=, and downloads a
        file that is not there with =curl=.  The shell completion
        knows these keys as well.
+  - A quick look at a material ::
+       The new program =optool-inspect= makes a one-page plot for a
+       material, with n and k, opacities for single grain sizes, and
+       opacities for the size distribution of the ISM and of a disk.
 
 - Release 2.1 ::
   - New built-in material: Astrodust ::
