@@ -68,7 +68,7 @@
               -l -lmin -lmax -nl -nlam
               -o -s -scat -scatter -sp -sparse -d -chop
               -radmc -radmc3d -fits -print -tex
-              -w -wgrid -b -blendonly -feature -update-data -update-data-force);
+              -w -wgrid -b -blendonly -feature -update-data -update-data-force -list-data);
 
 @materials =
   qw(pyr pyr-mg100 pyr-mg95 pyr-mg80 pyr-mg70 pyr-mg60 pyr-mg50 pyr-mg40
@@ -86,7 +86,7 @@
 
 @printvars = qw(kabs a ksca s kext e gsca g lnk m fmat f pol p ?);
 
-@inspectoptions = qw(-ref -o -dhs -show -nlam -q -man -h);
+@inspectoptions = qw(-ref -o -dhs -noshow -nlam -q -man -h);
 
 #-------------------------------------------------------------
 # Check what we have on the command line, shell dependent

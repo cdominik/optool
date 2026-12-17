@@ -160,7 +160,7 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        looks for the files in =~/.optool= or in the directory named
        by the environment variable =OPTOOL_DATA=, and downloads a
        file that is not there with =curl=.  The shell completion
-       knows these keys as well.
+       knows these keys as well, and =optool -list-data= prints them.
   - A quick look at a material ::
        The new program =optool-inspect= makes a one-page plot for a
        material, with n and k, opacities for single grain sizes, and

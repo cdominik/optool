@@ -197,6 +197,10 @@ onto your binary path.
   downloaded earlier and have changed since, see [[#external-keys][appendix C.5]].
 + =-update-data-force= :: Like =-update-data=, but get all files again
   that were downloaded earlier.
++ =-list-data [PATTERN]= :: List the keys for the additional refractive
+  index data, grouped by paper.  With *=PATTERN=*, show only the keys
+  that contain this string, for example =optool -list-data demyk=.  A
+  star marks the files that have already been downloaded.
 
 ** Grain composition
 :PROPERTIES:
@@ -403,12 +407,7 @@ Even the limited number of materials we have selected to include with
 opacity, we recommend to work with pyroxene \fbox{pyr}, carbon
 \fbox{c}, and, at low temperatures, water ice \fbox{h2o} (Woitke+
 2016). If you need to account for sulfur, you may want to include
-troilite \fbox{tro} (Birnstiel+ 2018).  All silicates were
-measured at room temperature, with one exception: =sil-cold= is data
-taken at 10 K.  At that temperature, the absorption beyond about
-40 \mu{}m is lower than at room temperature, and it falls more steeply
-with wavelength.  Consider it for cold dust in the interstellar medium
-and in the outer parts of disks.
+troilite \fbox{tro} (Birnstiel+ 2018).
 
 # #+LaTeX: \centerline{\textit{Table 1: Built-in materials}}
 #+ATTR_LATEX: :font \footnotesize\sffamily :align llllrrrlHH
@@ -458,9 +457,14 @@ and in the outer parts of disks.
 
 [fn:4] See [[#crystalline_mixing][appendix C.1]] about the treatment of crystalline materials.
 
-[fn:14] Not a laboratory material, but a complete grain model. Use it alone and with =-spheroid 1.4=, see [[#astrodust][appendix C.2]].
+[fn:14] Not a laboratory material, but a complete grain model. Use it
+alone and with =-spheroid 1.4=, see [[#astrodust][appendix C.2]].
 
-[fn:15] A mixture of two iron-free silicate glasses, 70% X35 (close to Mg_{2}SiO_4) and 30% X50B (MgSiO_3), measured at 10 K by Demyk+22.  This is the silicate of the dust model THEMIS 2.0 ([[https://ui.adsabs.harvard.edu/abs/2024A%26A...684A..34Y][Ysard+24]]), without the iron inclusions and the carbon mantle of that model.  Measured from 5 to 1000 \mu{}m, the rest is an extrapolation by the authors of the data.
+[fn:15] 70% X35 and 30% X50B, iron-free glasses measured at 10 K from
+5 to 1000 \mu{}m (Demyk+22); the silicate of THEMIS 2.0 (Ysard+24).
+Beyond about 40 \mu{}m it absorbs less than silicates measured at room
+temperature. More temperatures and compositions available in the
+separate repository.
 
 ** External refractory index files (=lnk= files)
 :PROPERTIES:
@@ -507,27 +511,16 @@ scattering matrix will be done at a wavelength of 0.74\mu{}m.
 :END:
 
 The program =optool-inspect= makes a plot on a single page that shows
-what a material does: =optool-inspect posch2007-calcite-T300K= writes
-the file =inspect-posch2007-calcite-T300K.pdf=.  The material can be
-anything that =optool= accepts, a built-in key, a key for the
-additional data, or the path to an =lnk= file.  The page shows
-- the refractive index $n$ and $k$,
-- the absorption and the scattering opacity for single grain sizes
-  from 0.01\mu{}m to 1mm,
-- the opacities for a size distribution like in the interstellar
-  medium (0.005 to 0.25\mu{}m) and for one like in a disk (0.05\mu{}m
-  to 1mm),
-- some numbers, like the density, the absorption opacity at a few
-  wavelengths and the slope of the opacity between 1 and 3mm.
-Where =optool= had to extrapolate $n$ and $k$ beyond the wavelength
-range of the data, the background of the plots is gray.  Gray lines
-show a second material for comparison, and the numbers include the
-ratio to it.  This is =pyr-mg70= for silicates, =c-z= for carbon and
-=h2o-w= for ices, according to the class in the header of the =lnk=
-file, or the material given with =-ref=.  The grains are compact spheres, or, with =-dhs=, the
-standard DHS grains of =optool=.  =optool-inspect -man= describes all
-options.  The program is written in Python and needs the modules
-=numpy= and =matplotlib=.
+what the properties of a material are and what it does:
+=optool-inspect posch2007-calcite-T300K= writes the file
+=inspect-posch2007-calcite-T300K.pdf= and opens it (not with
+=-noshow=).  The material can be anything
+that =optool= accepts, a built-in key, a key for the additional data,
+or the path to an =lnk= file.  The page shows the refractive index $n$
+and $k$, the absorption and the scattering opacity for single grain
+sizes from 0.01\mu{}m to 1mm, opacities for an ISM and a disk size
+distribution and some numbers. See the documentation inside
+=optool-inspect= for more details.
 
 * Output files
 :PROPERTIES:
@@ -1034,6 +1027,8 @@ the data was published./
   into the directory.  Run it once to make the completion work, and
   again when data has been added to the repository.  In a copy of the
   repository made with =git=, use =git pull= instead.
+  =optool -list-data= prints the keys in the list, and
+  =optool -list-data demyk= only the ones that contain =demyk=.
 - Changed files :: A file that was downloaded is never changed by a
   normal run of =optool=.  When a file in the repository is corrected,
   =optool -update-data= gets it again: the list has a version for each

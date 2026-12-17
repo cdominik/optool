@@ -10,6 +10,8 @@ a.out
 dustkap*
 !maint/selftest_ref/*/dustkap*
 dustmean*
+selftest_optool/
+inspect-*.pdf
 output/*
 bin/optool*
 bin.zip

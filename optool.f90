@@ -50,6 +50,7 @@ subroutine usage()
   write(stdo,'("-xlim XLIM                Switch to Mie for speed at x=XLIM")')
   write(stdo,'("-update-data              Get the current list of keys for additional lnk data")')
   write(stdo,'("-update-data-force        Same, and get all downloaded lnk files again")')
+  write(stdo,'("-list-data [PATTERN]      List the keys for additional lnk data")')
   write(stdo,'("===============================================================================")')
 end subroutine usage
 
@@ -305,6 +306,13 @@ program optool
      case('-update-data-force')
         call update_external_data(.true.); stop
 
+     case('-list-data')
+        ! An optional pattern selects the keys to show
+        value = ' '
+        if (i .lt. iargc()) call getarg(i+1,value)
+        if (value(1:1) .eq. '-') value = ' '
+        call list_external_data(value); stop
+
         ! ----------------------------------------------------------------------
         ! Definition of a material for the mix
         ! ----------------------------------------------------------------------
@@ -319,7 +327,8 @@ program optool
         ! First value is the material key or refindex file path
         call getarg(i,value); read(value,'(A)') mat_lnk(nm)
         if ((value .eq. '?') .or. (value .eq. '')) then
-           call ListBuiltinMaterials(); stop
+           call ListBuiltinMaterials()
+           call hint_external_data(); stop
         endif
 
         ! Set the type
@@ -2425,6 +2434,117 @@ function find_external_lnk(key,path,fetch)
   close(unit=91)
   return
 end function find_external_lnk
+
+subroutine list_external_data(pattern)
+  !
+  ! List the keys for the external lnk files, from the index
+  ! lnk_index.txt in the data directory.  This is what the option
+  ! -list-data does.  With PATTERN, show only the keys where the key
+  ! or the path of the file contains that string, case does not
+  ! matter.  The keys are grouped by the directory of the file, which
+  ! is named after the paper the data come from.  A star marks the
+  ! files that are already here.  Nothing is downloaded.
+  !
+  use IOunits
+  implicit none
+  character*(*)  :: pattern
+  character*500  :: dir,indexfile,make_file_path,k,p,t,group,lastgroup,pat
+  character*500  :: lowercase_string
+  character*1000 :: line
+  logical        :: there,external_path_ok
+  integer        :: ios,l,nkeys,nshown,nhere
+
+  call external_data_directory(dir)
+  indexfile = ' '
+  there = .false.
+  if (dir .ne. ' ') then
+     indexfile = make_file_path(dir,'lnk_index.txt')
+     inquire (file=trim(indexfile),exist=there)
+  endif
+  if (.not. there) then
+     write(stde,'("ERROR: No list of keys for the additional lnk data.")')
+     write(stde,'("       To get it, run: optool -update-data")')
+     call stoperror
+  endif
+  open(unit=91,file=trim(indexfile),status='old',action='read',iostat=ios)
+  if (ios .ne. 0) then
+     write(stde,'("ERROR: Cannot read ",A)') trim(indexfile)
+     call stoperror
+  endif
+  pat = lowercase_string(pattern)
+  nkeys = 0; nshown = 0; nhere = 0; lastgroup = ' '
+  do
+     read(91,'(A)',iostat=ios) line
+     if (ios .ne. 0) exit
+     call split_index_line(line,k,p,t)
+     if ((k .eq. ' ') .or. (.not. external_path_ok(p))) cycle
+     nkeys = nkeys+1
+     if (pat .ne. ' ') then
+        if ((index(lowercase_string(k),trim(pat)) .eq. 0) .and. &
+             (index(lowercase_string(p),trim(pat)) .eq. 0)) cycle
+     endif
+     ! The group is the directory of the file
+     l = index(p,'/')
+     if (l .gt. 1) then
+        group = p(1:l-1)
+     else
+        group = '(top directory)'
+     endif
+     if (group .ne. lastgroup) then
+        if (nshown .gt. 0) write(stdo,'("")')
+        write(stdo,'(A)') trim(group)
+        lastgroup = group
+     endif
+     nshown = nshown+1
+     inquire (file=trim(make_file_path(dir,trim(p))),exist=there)
+     if (there) then
+        nhere = nhere+1
+        write(stdo,'("  * ",A)') trim(k)
+     else
+        write(stdo,'("    ",A)') trim(k)
+     endif
+  enddo
+  close(unit=91)
+  if (nshown .gt. 0) write(stdo,'("")')
+  if (pat .ne. ' ') then
+     write(stdo,'(I0," of ",I0," keys contain """,A,""".")') nshown,nkeys,trim(pattern)
+  else
+     write(stdo,'(I0," keys.")') nkeys
+  endif
+  if (nshown .gt. 0) then
+     write(stdo,'("* = the file is here (",I0,"). Others are downloaded when they are used.")') nhere
+     write(stdo,'("List from ",A)') trim(indexfile)
+  endif
+end subroutine list_external_data
+
+subroutine hint_external_data()
+  ! Below the list of built-in materials, say that there is more.
+  use IOunits
+  implicit none
+  character*500  :: dir,indexfile,make_file_path,k,p,t
+  character*1000 :: line
+  logical        :: there
+  integer        :: ios,nkeys
+  call external_data_directory(dir)
+  if (dir .eq. ' ') return
+  indexfile = make_file_path(dir,'lnk_index.txt')
+  inquire (file=trim(indexfile),exist=there)
+  if (.not. there) then
+     write(stdo,'("More materials: optool -update-data gets a list of keys for additional data.")')
+     return
+  endif
+  open(unit=91,file=trim(indexfile),status='old',action='read',iostat=ios)
+  if (ios .ne. 0) return
+  nkeys = 0
+  do
+     read(91,'(A)',iostat=ios) line
+     if (ios .ne. 0) exit
+     call split_index_line(line,k,p,t)
+     if (k .ne. ' ') nkeys = nkeys+1
+  enddo
+  close(unit=91)
+  write(stdo,'("More materials: optool -list-data [PATTERN] shows ",I0," keys for additional data.")') nkeys
+end subroutine hint_external_data
 
 subroutine external_data_directory(dir)
   ! Return in DIR the directory with the external lnk files: the one
