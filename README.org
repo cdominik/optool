@@ -133,18 +133,7 @@ Compute the CDE approximation of small graphite grains.
 See the [[file:UserGuide.pdf][User Guide]] for more information.
 * Important changes
 
-- Release 2.2 ::
-  - Spheroids ::
-       The new option =-spheroid B/A= computes opacities and the
-       scattering matrix of randomly oriented spheroids with axis
-       ratio B/A (>1 oblate, <1 prolate), which can also be given
-       as a fraction like =3/2=.  Small grains are treated
-       as dipoles, and grains up to a size parameter of 10 with the
-       T-matrix method, using a Fortran 90 version of the code of
-       M. Mishchenko.  Larger grains are approximated
-       by the sphere with the same volume, scaled with the surface
-       area.  =-spheroid 1.4= is now the recommended way to use
-       =astrodust=.
+- Release 2.3 ::
   - New built-in material: a cold silicate ::
        The key =sil-cold= is an amorphous, iron-free Mg-silicate
        measured at 10 K: a mixture of 70% X35 and 30% X50B from
@@ -165,6 +154,28 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        The new program =optool-inspect= makes a one-page plot for a
        material, with n and k, opacities for single grain sizes, and
        opacities for the size distribution of the ISM and of a disk.
+  - Warning about extreme extrapolation ::
+       Beyond the last wavelength of the data, n and k are
+       extrapolated with a powerlaw through the last two data
+       points.  =optool= now warns when that slope is extreme, as it
+       can be for noisy data.
+  - List the additional data ::
+       =optool -list-data [PATTERN]= prints the keys for the
+       additional refractive index data, =optool -update-data= gets
+       the current list and the files that have changed.
+
+- Release 2.2 ::
+  - Spheroids ::
+       The new option =-spheroid B/A= computes opacities and the
+       scattering matrix of randomly oriented spheroids with axis
+       ratio B/A (>1 oblate, <1 prolate), which can also be given
+       as a fraction like =3/2=.  Small grains are treated
+       as dipoles, and grains up to a size parameter of 10 with the
+       T-matrix method, using a Fortran 90 version of the code of
+       M. Mishchenko.  Larger grains are approximated
+       by the sphere with the same volume, scaled with the surface
+       area.  =-spheroid 1.4= is now the recommended way to use
+       =astrodust=.
 
 - Release 2.1 ::
   - New built-in material: Astrodust ::

@@ -27,7 +27,7 @@ subroutine usage()
   write(stdo,'("")')
   write(stdo,'("===============================================================================")')
   write(stdo,'("optool - dust opacities from the command line")')
-  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 2.2")')
+  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 2.3")')
   write(stdo,'("")')
   write(stdo,'("-c                        List available materials")')
   write(stdo,'("-c KEY-or-FILE [Mfrac]    Add material with mass fraction. -c may be omitted")')
@@ -297,7 +297,7 @@ program optool
         call manual('all'); stop
 
      case('-version')
-        write(stdo,*) "OpTool version 2.2, December 2026, (c) C. Dominik, M. Min & R. Tazaki"
+        write(stdo,*) "OpTool version 2.3, December 2026, (c) C. Dominik, M. Min & R. Tazaki"
         stop
 
      case('-update-data')
@@ -2562,7 +2562,7 @@ end subroutine external_data_directory
 subroutine split_index_line(line,key,path,version)
   ! Split a line of the index of the external lnk files into the key,
   ! the path of the file, and the version of the file.  The version is
-  ! empty in an index written before optool 2.2.  KEY is empty for a
+  ! empty in an index written before optool 2.3.  KEY is empty for a
   ! comment or an empty line.
   implicit none
   character*(*)  :: line,key,path,version
