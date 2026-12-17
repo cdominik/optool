@@ -987,6 +987,18 @@ key: sic
   Name:        Silicon carbide
   State:       crystalline
   rho:         3.22
+key: sil-cold
+  ADS-link:    https://ui.adsabs.harvard.edu/abs/2022A&A...666A.192D https://ui.adsabs.harvard.edu/abs/2017A&A...600A.123D https://ui.adsabs.harvard.edu/abs/2024A&A...684A..34Y
+  BibTeX-key:  2022A&A...666A.192D 2017A&A...600A.123D 2024A&A...684A..34Y
+  Class:       Silicates
+  Database:    SSHADE/STOPCODA, https://www.sshade.eu/db/stopcoda
+  Formula:     0.7 (MgO)_{0.65}(SiO_{2})_{0.35} + 0.3 (MgO)_{0.5}(SiO_{2})_{0.5}
+  Mixture:     Ysard et al. 2024, A&A 684, A34
+  Name:        Cold amorphous Mg-silicate (THEMIS 2.0 aSil-2)
+  Reference:   Demyk et al 2022, A&A 666, A192    (optical constants)
+  State:       amorphous (glass)
+  Temperature:  10
+  rho:         2.70
 key: sio2
   ADS-link:    https://ui.adsabs.harvard.edu/abs/2007ApOpt..46.8118K
   BibTeX-key:  2007ApOpt..46.8118K

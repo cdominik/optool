@@ -145,6 +145,15 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        by the sphere with the same volume, scaled with the surface
        area.  =-spheroid 1.4= is now the recommended way to use
        =astrodust=.
+  - New built-in material: a cold silicate ::
+       The key =sil-cold= is an amorphous, iron-free Mg-silicate
+       measured at 10 K: a mixture of 70% X35 and 30% X50B from
+       Demyk et al. (2022, A&A 666, A192), the silicate of the dust
+       model THEMIS 2.0 (Ysard et al. 2024, A&A 684, A34), without
+       the inclusions and the mantle of that model.  All other
+       built-in silicates were measured at room temperature.  At
+       10 K, the absorption beyond about 40 micron is lower and
+       falls more steeply with wavelength.
   - Keys for the additional refractive index data ::
        The files in the repository [[https://github.com/cdominik/optool-additional-refind-data][optool-additional-refind-data]] can
        be used with a key, like =posch2007-calcite-T300K=.  =optool=

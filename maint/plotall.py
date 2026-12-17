@@ -22,6 +22,7 @@ all_lnk_files = [
     'lnk_data/ol-c-mg100-Suto2006.lnk',
     'lnk_data/ol-c-mg95-Fabian2001.lnk',
     'lnk_data/ol-c-mg00-Fabian2001.lnk',
+    'lnk_data/sil-cold-Demyk2022.lnk',
     'lnk_data/astrosil-Draine2003.lnk',
     'lnk_data/astrodust-Draine2021.lnk',
 

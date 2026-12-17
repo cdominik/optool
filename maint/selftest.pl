@@ -173,6 +173,12 @@ my $tests = [
    cmd => "./optool astrodust 1 -a 1 -mie -o $dir",
    glob => "$dir/dustkappa.dat"},
 
+  # The cold silicate, a file with many wavelengths
+  {name => 'material-sil-cold',
+   prepare => "rm -f $dir/dustkappa.dat",
+   cmd => "./optool sil-cold 1 -a 1 -dhs -o $dir",
+   glob => "$dir/dustkappa.dat"},
+
   {name => 'material-astrosil',
    prepare => "rm -f $dir/dustkappa.dat",
    cmd => "./optool astrosil 1 -a 1 -dhs -o $dir",

@@ -445,11 +445,11 @@ def facts(mat, source, rho, ism, disk, args, ref=None, limited=None):
                                                        wavelength(source["lmax"]),
                                                        source["nlam"]))
         lines += wrap("", "extrapolated outside (gray background)")
+    else:
+        lines += wrap("Data", "range not known here, extrapolation not marked")
     if limited:
         lines += wrap("", "The extrapolation fails, computed only from %s to %s"
                       % (wavelength(limited[0]), wavelength(limited[1])))
-    else:
-        lines += wrap("Data", "range not known here, extrapolation not marked")
     lines.append("")
     # The numbers, for the two distributions.  With a comparison
     # material, each number is followed by a column for that material.

@@ -403,7 +403,12 @@ Even the limited number of materials we have selected to include with
 opacity, we recommend to work with pyroxene \fbox{pyr}, carbon
 \fbox{c}, and, at low temperatures, water ice \fbox{h2o} (Woitke+
 2016). If you need to account for sulfur, you may want to include
-troilite \fbox{tro} (Birnstiel+ 2018).
+troilite \fbox{tro} (Birnstiel+ 2018).  All silicates were
+measured at room temperature, with one exception: =sil-cold= is data
+taken at 10 K.  At that temperature, the absorption beyond about
+40 \mu{}m is lower than at room temperature, and it falls more steeply
+with wavelength.  Consider it for cold dust in the interstellar medium
+and in the outer parts of disks.
 
 # #+LaTeX: \centerline{\textit{Table 1: Built-in materials}}
 #+ATTR_LATEX: :font \footnotesize\sffamily :align llllrrrlHH
@@ -425,6 +430,7 @@ troilite \fbox{tro} (Birnstiel+ 2018).
 |            | ol-c-mg95   | Mg_{1.9}Fe_{0.1}SiO_4   | cryst[fn:4] |      3.33 |       *2.0* |        8190 | [[https://ui.adsabs.harvard.edu/abs/2001A%26A...378..228F][Fabian+01]]     | \rho ?       | [[file:lnk_data/ol-c-mg95-Fabian2001.lnk][ol-c-mg95-Fabian2001.lnk]]    |
 | fay        | ol-c-mg00   | Fe_{2}SiO_4             | cryst[fn:4] |      4.39 |       *3.0* |         250 | [[https://ui.adsabs.harvard.edu/abs/2001A%26A...378..228F][Fabian+01]]     |              | [[file:lnk_data/ol-c-mg00-Fabian2001.lnk][ol-c-mg00-Fabian2001.lnk]]    |
 |------------+-------------+-------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
+|            | sil-cold    | Mg-silicate, 10 K[fn:15] | amorph      |       2.7 |       0.024 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/2022A%26A...666A.192D][Demyk+22]]      | X35+X50B     | [[file:lnk_data/sil-cold-Demyk2022.lnk][sil-cold-Demyk2022.lnk]]    |
 |            | astrosil    | MgFeSiO_4               | mixed       |       3.3 |        6e-5 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/2003ApJ...598.1017D][Draine+03]]     |              | [[file:lnk_data/astrosil-Draine2003.lnk][astrosil-Draine2003.lnk]]     |
 |            | astrodust   | ISM dust model[fn:14]   | mixed       |      2.74 |        1e-4 |         5e4 | [[https://ui.adsabs.harvard.edu/abs/2021ApJ...909...94D][Draine+21]]     | alone, -mie  | [[file:lnk_data/astrodust-Draine2021.lnk][astrodust-Draine2021.lnk]]    |
 |------------+-------------+-------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
@@ -453,6 +459,8 @@ troilite \fbox{tro} (Birnstiel+ 2018).
 [fn:4] See [[#crystalline_mixing][appendix C.1]] about the treatment of crystalline materials.
 
 [fn:14] Not a laboratory material, but a complete grain model. Use it alone and with =-spheroid 1.4=, see [[#astrodust][appendix C.2]].
+
+[fn:15] A mixture of two iron-free silicate glasses, 70% X35 (close to Mg_{2}SiO_4) and 30% X50B (MgSiO_3), measured at 10 K by Demyk+22.  This is the silicate of the dust model THEMIS 2.0 ([[https://ui.adsabs.harvard.edu/abs/2024A%26A...684A..34Y][Ysard+24]]), without the iron inclusions and the carbon mantle of that model.  Measured from 5 to 1000 \mu{}m, the rest is an extrapolation by the authors of the data.
 
 ** External refractory index files (=lnk= files)
 :PROPERTIES:
@@ -1289,6 +1297,7 @@ We are indebted to
 - Warren, S. 1986, Applied Optics 25, 2650
 - Woitke, P. et al. 2016, A&A 586, A103
 - Zeidler, S. et al. 2011, A&A 526, A68
+- Ysard, N. et al. 2024, A&A 684, A34
 - Zubko, V. et al. 1996, MNRAS 282, 1321
 
 # Start of Setup
