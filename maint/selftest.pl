@@ -189,6 +189,13 @@ my $tests = [
    cmd => "OPTOOL_DATA=$dir/data ./optool -list-data PAPER > $dir/list-data.txt",
    glob => "$dir/list-data.txt"},
 
+  # A nearly transparent sphere: absorption is 6e-5 of the extinction,
+  # below the limit that DHS needs, and must come out right with Mie.
+  {name => 'mie-weak-absorption',
+   prepare => "rm -f $dir/dustkappa.dat",
+   cmd => "./optool 1.4873:4.7e-6:2.65 -mie -a 0.1 0.1 -l 0.6 -o $dir",
+   glob => "$dir/dustkappa.dat"},
+
   # The cold silicate, a file with many wavelengths
   {name => 'material-sil-cold',
    prepare => "rm -f $dir/dustkappa.dat",

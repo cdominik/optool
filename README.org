@@ -159,6 +159,15 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        extrapolated with a powerlaw through the last two data
        points.  =optool= now warns when that slope is extreme, as it
        can be for noisy data.
+  - Weak absorption with Mie ::
+       =optool= does not let the absorption fall below 1e-4 of the
+       extinction, because DHS cannot compute it more accurately
+       than that.  This limit was also applied to compact spheres
+       (=-mie=), where it is not needed.  For a nearly transparent
+       grain, like quartz in the visible, the absorption was then too
+       high.  With =-mie=, the limit is now 1e-12.  For DHS and for
+       the T-matrix method (spheroids) it is still 1e-4, and =optool=
+       prints a warning when it applies the limit.
   - List the additional data ::
        =optool -list-data [PATTERN]= prints the keys for the
        additional refractive index data, =optool -update-data= gets

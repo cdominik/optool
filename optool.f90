@@ -1352,7 +1352,16 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
 
   real (kind=dp)                 :: cext, csca, cabs, dcabs, dcsca
   real (kind=dp)                 :: qext, qsca, qabs, gqsc
-  real (kind=dp)                 :: qabsdqext_min = 1d-4 ! qabs no smaller than this fraction
+  ! Absorption is extinction minus scattering.  When there is hardly
+  ! any absorption, that difference is numerical noise and can even be
+  ! negative, so we do not let it fall below a fraction of extinction.
+  ! The hollow spheres of DHS (DMiLay) and the T-matrix method for
+  ! spheroids need a much higher limit than compact spheres (Mie).
+  real (kind=dp)                 :: qabsdqext_min = 1d-4      ! the limit for DHS and the T-matrix
+  real (kind=dp)                 :: qabsdqext_min_mie = 1d-12 ! the limit for Mie
+  real (kind=dp)                 :: qmin                      ! the limit that applies
+  integer                        :: nfixed                    ! how often the DHS limit was applied
+  logical, save                  :: warned_qabs = .false.     ! say it only once in a run
 
   real (kind=dp), allocatable    :: f11(:),    f12(:),    f22(:),    f33(:),    f34(:),    f44(:)
   real (kind=dp), allocatable    :: Mief11(:), Mief12(:), Mief22(:), Mief33(:), Mief34(:), Mief44(:)
@@ -1691,6 +1700,7 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   ! Start the main loop over all wavelengths
   ! ----------------------------------------------------------------------
   ndone = 0; if (progress) call tellertje(ndone,nlam,quiet)
+  nfixed = 0
   !$OMP parallel do if (.not. split)                                      &
   !$OMP default(none)                                                     &
   !$OMP private(f11,f12,f22,f33,f34,f44)                                  &
@@ -1698,15 +1708,15 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   !$OMP shared(nf,ifmn,ns,p_c,rho_av,wf,f)                                &
   !$OMP shared(split,progress,ndone,nang,chopangle)                       &
   !$OMP shared(quiet,debug,verbose)                                       &
-  !$OMP shared(qabsdqext_min)                                             &
-  !$OMP shared(xlim,xlim_dhs,sph_ba)                                      &
+  !$OMP shared(qabsdqext_min,qabsdqext_min_mie,nfixed)                    &
+  !$OMP shared(xlim,xlim_dhs,xlim_sph,sph_ba)                             &
   !$OMP shared(stde,stdo,stdi)                                            &
   !$OMP private(r1,is,if,rcore,rad,ichop)                                 &
   !$OMP private(csca,cabs,cext,mass,vol)                                  &
   !$OMP private(cemie,csmie,camie,e1mie,e2mie,rmie,lmie)                  &
   !$OMP private(qabs,qsca,qext,gqsc)                                      &
   !$OMP private(dcsca,dcabs,V)                                            &
-  !$OMP private(err,spheres,toolarge)                                     &
+  !$OMP private(err,spheres,toolarge,qmin)                                &
   !$OMP private(m1,m2,d21,s21,m,mconj,wvno,wvno1,m_in)                    &
   !$OMP private(Mief11,Mief12,Mief22,Mief33,Mief34,Mief44)                &
   !$OMP private(tot,tot2)                                                 &
@@ -1764,7 +1774,9 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
                       nang/2, qext, qsca, qabs, gqsc, &
                       m1, m2, s21, d21, nang, err)
               endif
+              qmin = qabsdqext_min
               if (err.eq.1 .or. spheres.eq.1 .or. toolarge.eq.1) then
+                 qmin = qabsdqext_min_mie
                  ! Here we can do a Mie computation (homogeneous sphere) under
                  ! specific circumstances.
                  !
@@ -1873,13 +1885,17 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
                  f44(j) = f44(j) + wf(if)*nr(is)*Mief44(j)*csmie
               enddo
               camie = cemie-csmie
-              if (camie .lt. cemie*qabsdqext_min) then
+              if (camie .lt. cemie*qmin) then
                  ! Catches the case when there is no absorption
                  ! Also catches the numerical problem with DMiLay,
                  ! where csabs can become negative
                  if (debug) write(stde,*) "WARNING: Fixing too small qabs at lam=",lam(ilam),"a=",r1
-                 camie = cemie*1d-4
+                 camie = cemie*qmin
                  cemie = camie+csmie
+                 if (qmin .ge. qabsdqext_min) then
+                    !$OMP atomic
+                    nfixed = nfixed+1
+                 endif
               endif
               cext = cext + wf(if)*nr(is)*cemie
               csca = csca + wf(if)*nr(is)*csmie
@@ -1996,10 +2012,23 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
            call spheroid(r1,lam(ilam),m,sph_ba,cemie,csmie, &
                 Mief11,Mief12,Mief22,Mief33,Mief34,Mief44,nang)
            camie = cemie-csmie
-           if (camie .lt. cemie*qabsdqext_min) then
+           ! The T-matrix method needs the high limit.  Outside its
+           ! range, the grain is a dipole or is treated like a sphere,
+           ! and both are as accurate as Mie.  See subroutine spheroid.
+           if ((abs(sph_ba-1d0) .lt. 1d-6) .or. (r1*wvno*abs(m) .lt. 1d-2) &
+                .or. (r1*wvno .ge. xlim_sph)) then
+              qmin = qabsdqext_min_mie
+           else
+              qmin = qabsdqext_min
+           endif
+           if (camie .lt. cemie*qmin) then
               ! Catches the case when there is no absorption
-              camie = cemie*1d-4
+              camie = cemie*qmin
               cemie = camie+csmie
+              if (qmin .ge. qabsdqext_min) then
+                 !$OMP atomic
+                 nfixed = nfixed+1
+              endif
            endif
            do j=1,nang
               f11(j) = f11(j) + nr(is)*Mief11(j)*csmie
@@ -2112,6 +2141,20 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
 
   enddo   ! end loop ilam over wavelength
   !$OMP end parallel DO
+
+  ! Tell the user if absorption was limited from below.  With -d, this
+  ! routine runs once for each grain size, say it only once.
+  if ((nfixed .gt. 0) .and. (.not. quiet)) then
+     !$OMP critical (warn_qabs)
+     if (.not. warned_qabs) then
+        warned_qabs = .true.
+        write(stde,'("WARNING: Absorption is too weak to be computed with this method,")')
+        write(stde,'("         for some sizes and wavelengths.  It was set to 1e-4 of the")')
+        write(stde,'("         extinction there.  Only -mie can compute absorption that weak,")')
+        write(stde,'("         but that is for compact spheres, a different grain shape.")')
+     endif
+     !$OMP end critical (warn_qabs)
+  endif
 
   ! Check if any g values exactly zero, pointing to issues with the scattering calculations 
   p%scat_ok = .true.

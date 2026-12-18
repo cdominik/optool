@@ -1106,7 +1106,11 @@ the code.
   imaginary part of the refractive index is extremely small, numerical
   inaccuracies may lead to an unphysical result with
   $q_{\mathrm{sca}}>q_{\mathrm{ext}}$, implying a small negative $q_{\mathrm{abs}}$. =optool=
-  therefore enforces $q_{\mathrm{abs}}>q_{\mathrm{ext}}/10^4$.
+  therefore enforces $q_{\mathrm{abs}}>q_{\mathrm{ext}}/10^4$ for DHS and for
+  the T-matrix method, and prints a warning when it does.  For a
+  nearly transparent material the absorption is then too high.  Only
+  Mie theory (=-mie=) is accurate down to $q_{\mathrm{abs}}=10^{-12}q_{\mathrm{ext}}$,
+  but that is the absorption of a compact sphere, a different grain.
 
 - MMF :: To construct fluffy/fractal aggregates, =optool= needs the
   number of monomers $N$, the fractal dimension $D_{\mathrm{f}}$, and a
