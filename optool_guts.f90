@@ -1244,7 +1244,7 @@ subroutine DMiLay( rcore, rshell, wvno, rindsh, rindco, mu, &
   ! Local Scalars
 
   logical   inperr, pass1
-  integer   j, k, m, n, nmx1, nmx2, nn
+  integer   j, k, m, n, nmin, nmx1, nmx2, nn
 
   double precision  aa, aim, am1im, am1re, are, bb, bim, bm1im, &
        bm1re, bre, cc, cosx1, cosx4, dd, denom, &
@@ -1305,6 +1305,16 @@ subroutine DMiLay( rcore, rshell, wvno, rindsh, rindco, mu, &
 
      nmx1   = 150
      nmx2   = 135
+
+  endif
+
+  ! The sum needs about x + 4*x^(1/3) terms.  This is more than |m|x when
+  ! |m| is below 1 or only a bit above it.
+  nmin = xshell + 4.05d0*xshell**(1.d0/3.d0) + 20
+  if( nmx2.lt.nmin ) then
+
+     nmx2   = nmin
+     nmx1   = max( nmx1, nmin + 70 )
 
   endif
 

@@ -172,6 +172,11 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        For compact spheres much larger than the wavelength, the
        absorption was too low, sometimes almost zero, where |m| is
        smaller than 1, for example in the strong bands of ices.
+  - Bug fix: DHS for refractive indices close to or below 1 ::
+       For grains larger than the wavelength, =optool= used a compact
+       sphere instead of hollow spheres where |m| is below about 1.2,
+       mostly in the far UV and in strong ice bands.  The opacities
+       were too low there, by up to a factor of about 1.6.
   - List the additional data ::
        =optool -list-data [PATTERN]= prints the keys for the
        additional refractive index data, =optool -update-data= gets
