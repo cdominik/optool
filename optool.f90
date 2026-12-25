@@ -3065,13 +3065,41 @@ subroutine make_directory(dir)
   !
   use IOunits
   character*(*) dir
+  character*1100 qdir
   logical dir_e
   inquire(file=dir, exist=dir_e)
   if (.not. dir_e) then
      write(stde,*) 'Creating directory: ',trim(dir)
-     call system('mkdir -p '//trim(dir))
+     ! The name goes to the shell: quote it, so that a space or another
+     ! special character in it is part of the name and nothing else
+     call shell_quote(dir,qdir)
+     call system('mkdir -p '//trim(qdir))
   endif
 end subroutine make_directory
+
+subroutine shell_quote(s,q)
+  !
+  ! Put the string S into single quotes for use in a shell command, in Q.
+  ! A single quote inside S is written as '\'' (close the quotes, a quote
+  ! by itself, open them again).  Q must be long enough: len_trim(s)+2,
+  ! and 3 more for every single quote in S; what does not fit is cut off.
+  !
+  implicit none
+  character*(*) s,q
+  integer i,n
+  q = "'"
+  n = 1
+  do i=1,len_trim(s)
+     if (s(i:i).eq."'") then
+        q(n+1:) = "'"//achar(92)//"''"
+        n = n+4
+     else
+        q(n+1:n+1) = s(i:i)
+        n = n+1
+     endif
+  enddo
+  q(n+1:) = "'"
+end subroutine shell_quote
 
 !!! **** Extended command line argument syntax support
 
@@ -3288,11 +3316,13 @@ subroutine run_optool2tex()
   implicit none
   integer i
   character*1000 :: cmd,tmp
+  character*1100 :: qtmp
   i=1
   cmd = "./optool2tex"
   call getarg(i,tmp)
   do while(tmp.ne.' ')
-     cmd = trim(cmd) // " '" // trim(tmp) // "'"
+     call shell_quote(tmp,qtmp)
+     cmd = trim(cmd) // " " // trim(qtmp)
      i=i+1
      call getarg(i,tmp)
   enddo

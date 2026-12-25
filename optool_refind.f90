@@ -4,7 +4,7 @@ subroutine ListBuiltinMaterials()
   use IOunits
   write(stdo,'(":===================== *** LIST OF BUILT-IN MATERIALS *** =====================:")')
   write(stdo,'(": amorph.pyroxenes  pyr-mg100/95/80/70/60/50/40                                :")')
-  write(stdo,'(": amorph.olivines   ol-mg100/40                        (Dorschner95,Henning96) :")')
+  write(stdo,'(": amorph.olivines   ol-mg50/40                                   (Dorschner95) :")')
   write(stdo,'(": cryst. pyr/ol     pyr-c-mg96 ol-c-mg100/95/00      (Jäger96,Suto06,Fabian01) :")')
   write(stdo,'(": cold Mg-silicate  sil-cold  (10K, iron-free glass)         (Demyk22,Ysard24) :")')
   write(stdo,'(": Draine ISM dust   astrosil  astrodust(alone,-mie)       (Draine03,Draine+21) :")')

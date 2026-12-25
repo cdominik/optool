@@ -153,7 +153,11 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        looks for the files in =~/.optool= or in the directory named
        by the environment variable =OPTOOL_DATA=, and downloads a
        file that is not there with =curl=.  The shell completion
-       knows these keys as well, and =optool -list-data= prints them.
+       knows these keys as well.
+  - List the additional data ::
+       =optool -list-data [PATTERN]= prints the keys for the
+       additional refractive index data, =optool -update-data= gets
+       the current list and the files that have changed.
   - A quick look at a material ::
        The new program =optool-inspect= makes a one-page plot for a
        material, with n and k, opacities for single grain sizes, and
@@ -173,18 +177,10 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        the T-matrix method (spheroids) it is still 1e-4, and =optool=
        prints a warning when it applies the limit.
   - Bug fix: large grains with a small refractive index ::
-       For compact spheres much larger than the wavelength, the
-       absorption was too low, sometimes almost zero, where |m| is
-       smaller than 1, for example in the strong bands of ices.
-  - Bug fix: DHS for refractive indices close to or below 1 ::
-       For grains larger than the wavelength, =optool= used a compact
-       sphere instead of hollow spheres where |m| is below about 1.2,
-       mostly in the far UV and in strong ice bands.  The opacities
-       were too low there, by up to a factor of about 1.6.
-  - List the additional data ::
-       =optool -list-data [PATTERN]= prints the keys for the
-       additional refractive index data, =optool -update-data= gets
-       the current list and the files that have changed.
+       For grains much larger than the wavelength and with |m| close
+       to or below 1, the opacities were wrong, mostly too low. This
+       affects mostly the far UV below 0.1 µm. It can also affect a
+       very strong ice band of a very large grain.
 
 - Release 2.2 ::
   - Spheroids ::

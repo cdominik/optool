@@ -562,9 +562,10 @@ subroutine manual(what)
      write(*,'("  built-in key, a key for the additional data, or the path to an  lnk ")')
      write(*,'("  file.  The page shows the refractive index $n$ and $k$, the absorption")')
      write(*,'("  and the scattering opacity for single grain sizes from 0.01mum to 1mm,")')
-     write(*,'("  opacities for an ISM and a disk size distribution and some")')
-     write(*,'("  numbers. See the documentation inside  optool-inspect  for more")')
-     write(*,'("  details.")')
+     write(*,'("  opacities for an ISM and a disk size distribution and some numbers.")')
+     write(*,'("  Use  -nlam  to change the number of wavelengths, for example  -nlam")')
+     write(*,'("  800  for a high resolution. See the documentation inside")')
+     write(*,'("   optool-inspect  for more details.")')
      write(*,'("")')
   endif
   if(what.eq.'all') then
