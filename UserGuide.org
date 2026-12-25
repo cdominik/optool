@@ -318,7 +318,9 @@ DHS with f_max=0.8.
   \mu{}m, and 300, respectively.  You may also use the options
   *-lmin*, *-lmax*, and *-nlam* (or *-nl*) to set individual values.\\
   =>= If only one wavelength is specified with *-l*, then
-  \lambda_max=\lambda_min and n_\lambda=1 are implied.
+  \lambda_max=\lambda_min and n_\lambda=1 are implied.\\
+  =>= With *NLAM=0*, the grid is adapted to the features of the
+  material.  Use *-w* and *-l FILE* to reuse a grid.
 
 + =-l FILE= ::
 

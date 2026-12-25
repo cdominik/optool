@@ -37,7 +37,7 @@ subroutine usage()
   write(stdo,'("-mmf [A0 [DF-or-FILL]]    Use MMF with monomer size A0 and fractal dim or fill")')
   write(stdo,'("-spheroid B/A             Spheroids with axis ratio B/A, >1 oblate, <1 prolate")')
   write(stdo,'("-a AMIN [AMAX [SD [NA]]]  Grain size [micron] dist. SD=P (>PL) or M:S (>log-n)")')
-  write(stdo,'("-l LMIN [LMAX [NLAM]]     Set up wavelength grid  (units for a and l: microns)")')
+  write(stdo,'("-l LMIN [LMAX [NLAM]]     Set up wavelength grid, NLAM=0: automatic   (microns)")')
   write(stdo,'("-a FILE; -l FILE          Read size distribution or lambda grid from a file")')
   write(stdo,'("-d [NSUB]                 Write NA files for specific grain sizes")')
   write(stdo,'("-s [NANG]                 Add scattering matrix for NANG angles to output")')
@@ -79,6 +79,7 @@ module Defs
   ! ----------------------------------------------------------------------
   real (kind=dp), allocatable    :: lam(:)     ! wavelength array
   integer                        :: nlam       ! nr of wavelength points
+  logical                        :: autolam = .false. ! choose the grid automatically (nlam=0)
   ! ----------------------------------------------------------------------
   ! Number of angles to be considered
   ! ----------------------------------------------------------------------
@@ -918,7 +919,18 @@ program optool
      ! Swap min and max values
      dum = lmin; lmin = lmax; lmax = dum
   endif
-  if ( (nlam.le.1) .and. (lmin.ne.lmax)) then
+  if (nlam .eq. 0) then
+     ! The user wants an automatic grid
+     if (allocated(lam)) then
+        ! The grid was read from a file, use all of it
+        nlam = size(lam)
+     else if (lmin .eq. lmax) then
+        nlam = 1
+     else
+        autolam = .true.
+     endif
+  endif
+  if ( (nlam.le.1) .and. (lmin.ne.lmax) .and. (.not. autolam)) then
      write(stde,*) 'ERROR: More than one wavelength point needed to sample a range',lmin,lmax,nlam
      call stoperror
   endif
@@ -1094,6 +1106,11 @@ program optool
      ! Lam was allocated by reading from a file
      continue
   else
+     if (autolam) then
+        ! Start with a very fine grid, with steps of 0.1%.  The final
+        ! grid is selected from it when we know the refractive indices.
+        nlam = min(max(nint(log(lmax/lmin)/1d-3),1000),20000) + 1
+     endif
      allocate(lam(nlam))
      if (nlam.eq.1) then
         lam(1) = lmin
@@ -1103,24 +1120,7 @@ program optool
         enddo
      endif
   endif
-  allocate(iscatlam(nlam)); iscatlam=0
-  if (nsparse.gt.0) then
-     call prepare_sparse()
-  endif  
 
-  if (write_grd) then
-     if (.not. quiet) write(stde,'("Writing wavelength grid to file optool_lam.dat")')
-     open(unit=20,file=lamoutfile)
-     write(20,'("# Wavelength grid written by optool, can be read back in with -l optool_lam.dat")')
-     write(20,'("# First line: number of wavelengths")')
-     write(20,'("# Then one lambda per line, in micrometer")')
-     write(20,*) nlam
-     do i=1,nlam
-        write(20,'(e18.5)') lam(i)
-     enddo
-     close(unit=20)
-  endif
-  
   ! Allocate space for the refractive indices
   allocate(mat_e1(nm+1,nlam),mat_e2(nm+1,nlam))
 
@@ -1157,6 +1157,31 @@ program optool
   enddo
   deallocate(e1d,e2d)
 
+  ! ----------------------------------------------------------------------
+  ! Now we know the refractive indices and can choose the wavelengths
+  ! ----------------------------------------------------------------------
+  if (autolam) then
+     call choose_lambda_grid(pcore,pmantle,mat_mfr,nm)
+  endif
+
+  allocate(iscatlam(nlam)); iscatlam=0
+  if (nsparse.gt.0) then
+     call prepare_sparse()
+  endif  
+
+  if (write_grd) then
+     if (.not. quiet) write(stde,'("Writing wavelength grid to file optool_lam.dat")')
+     open(unit=20,file=lamoutfile)
+     write(20,'("# Wavelength grid written by optool, can be read back in with -l optool_lam.dat")')
+     write(20,'("# First line: number of wavelengths")')
+     write(20,'("# Then one lambda per line, in micrometer")')
+     write(20,*) nlam
+     do i=1,nlam
+        write(20,'(e18.5)') lam(i)
+     enddo
+     close(unit=20)
+  endif
+  
   ! ----------------------------------------------------------------------
   ! Write a setup summary to the screen
   ! ----------------------------------------------------------------------
@@ -1331,12 +1356,8 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   real (kind=dp)                 :: fmax             ! maximum fraction of vaccum for DHS
   real (kind=dp)                 :: p_c,p_m          ! porosity, core and mantle
 
-  integer                        :: nm,im            ! nr of grain materials in a composite grain
-  real (kind=dp),allocatable     :: rho(:)           ! specific material densities
+  integer                        :: nm               ! nr of grain materials in a composite grain
   real (kind=dp)                 :: mfrac0(nm)       ! mass fractions, input
-  real (kind=dp),allocatable     :: mfrac(:)         ! mass fractions, modified
-  real (kind=dp)                 :: vfrac_mantle     ! volume fraction of mantle
-  real (kind=dp)                 :: mfrac_mantle     ! mass   fraction of mantle
 
   TYPE (PARTICLE)                :: p
 
@@ -1347,7 +1368,7 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   integer                        :: na               ! Number of grains sizes between amin and amax
   integer                        :: nf,if,ifmn       ! Number of DHS volume fractions
   integer                        :: ns,is            ! Number of grains sizes
-  integer                        :: ilam,il,ndone    ! Counter for wavelengths
+  integer                        :: ilam,ndone       ! Counter for wavelengths
   integer                        :: err,spheres,toolarge ! Error control for Mie routines
 
   real (kind=dp)                 :: cext, csca, cabs, dcabs, dcsca
@@ -1378,19 +1399,14 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
 
   real (kind=dp)                 :: aminlog,amaxlog,pow,expo
   real (kind=dp)                 :: rad,r1,rcore
-  real (kind=dp)                 :: tot,tot2,mtot,vtot
+  real (kind=dp)                 :: tot,tot2
   real (kind=dp)                 :: mass,vol,V
-  real (kind=dp)                 :: rho_av,rho_core,rho_mantle
+  real (kind=dp)                 :: rho_av
   real (kind=dp)                 :: wvno,wvno1
 
   ! Effective refractive index
-  real (kind=dp)                 :: e1mg,       e2mg
-  real (kind=dp), allocatable    :: e1(:,:),    e2(:,:)
   real (kind=dp), allocatable    :: e1blend(:), e2blend(:)
-  real (kind=dp), allocatable    :: e1mantle(:),e2mantle(:)
-  real (kind=dp), allocatable    :: vfrac(:),vfm(:)
-  complex (kind=dp), allocatable :: e_in(:)
-  complex (kind=dp)              :: m,mconj,m_in,e_out
+  complex (kind=dp)              :: m,mconj,m_in
 
   ! MMF variables
   real (kind=dp)                 :: mmf_a0,mmf_struct,mmf_kf
@@ -1412,12 +1428,9 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   allocate(mu(nang),M1(nang,2),M2(nang,2),S21(nang,2),D21(nang,2))
   allocate(Smat_mmf(1:4,1:nang+1))
   
-  allocate(vfrac(nm),vfm(nm),mfrac(nm),rho(nm))
-  allocate(e_in(nm))
   allocate(f11(nang),f12(nang),f22(nang))
   allocate(f33(nang),f34(nang),f44(nang))
 
-  allocate(e1(nm,nlam),e2(nm,nlam))
   allocate(e1blend(nlam),e2blend(nlam))
 
   ! Set the number of f values between 0 and fmax, for DHS
@@ -1432,25 +1445,6 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   endif
   allocate(r(ns),nr(ns))
   allocate(f(nf),wf(nf))
-  allocate(e1mantle(nlam),e2mantle(nlam))
-
-  ! ----------------------------------------------------------------------
-  ! Make copies of arrays and numbers we want to change in this routine
-  ! without affecting values in the calling routine
-  ! ----------------------------------------------------------------------
-  mfrac(1:nm) = mfrac0(1:nm)
-  rho(1:nm)   = mat_rho(1:nm)
-  
-  ! ----------------------------------------------------------------------
-  ! Normalize the mass fractions
-  ! ----------------------------------------------------------------------
-  tot  = 0.0_dp; tot2 = 0.0_dp
-  do im=1,nm
-     tot = tot + mfrac(im)
-     if (mat_loc(im).eq.'mantle') tot2 = tot2 + mfrac(im)
-  enddo
-  mfrac = mfrac/tot
-  mfrac_mantle = tot2/tot
 
   ! ----------------------------------------------------------------------
   ! Create the size distribution
@@ -1520,124 +1514,9 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   endif
   
   ! ----------------------------------------------------------------------
-  ! Copy the refractory index data for all materials into local arrays
+  ! Mix the materials, to get n and k and the density of the grain
   ! ----------------------------------------------------------------------
-  ! We do this, because during mixing we overwrite some of the values
-  do im=1,nm
-     e1(im,1:nlam)    = mat_e1(im,1:nlam)
-     e2(im,1:nlam)    = mat_e2(im,1:nlam)
-  enddo
-
-  ! ----------------------------------------------------------------------
-  ! Core: Turn mass fractions into volume fractions, compute rho_core
-  ! ----------------------------------------------------------------------
-  mtot = 0.d0
-  vtot = 0.d0
-  do im = 1,mat_nmc
-     mtot = mtot + mfrac(im)
-     vfrac(im) = mfrac(im)/rho(im)
-     vtot      = vtot+vfrac(im)
-  enddo
-  rho_core  = mtot/vtot  ! No porosity included yet, will be done below
-  ! Normalize the volume fractions of the core
-  vfrac(1:mat_nmc) = vfrac(1:mat_nmc)/vtot
-  if (p_c .gt. 0.d0) then
-     vfrac(1:mat_nmc) = vfrac(1:mat_nmc)*(1.0_dp-p_c)
-     rho_core         = rho_core        *(1.0_dp-p_c)
-  endif
-
-  ! ----------------------------------------------------------------------
-  ! Mantle: Turn mass fractions into volume fractions, compute rho_mantle
-  ! ----------------------------------------------------------------------
-  if (mat_nmm .gt. 0) then
-     ! we do have mantle stuff
-     mtot = 0.d0
-     vtot = 0.d0
-     do im = mat_nmc+1,nm
-        mtot = mtot + mfrac(im)
-        vfrac(im) = mfrac(im)/rho(im)
-        vtot      = vtot+vfrac(im)
-     enddo
-     rho_mantle = mtot/vtot  ! No porosity included yet, will be done below
-     ! Normalize the volume fractions of the core
-     vfrac(mat_nmc+1:nm) = vfrac(mat_nmc+1:nm)/vtot
-     if (p_m .gt. 0.d0) then
-        vfrac(mat_nmc+1:nm) = vfrac(mat_nmc+1:nm)*(1.0_dp-p_m)
-        rho_mantle = rho_mantle *(1.0_dp-p_m)
-     endif
-  endif
-
-  ! ----------------------------------------------------------------------
-  ! Compute the average densities of the whole grain
-  ! ----------------------------------------------------------------------
-
-  if (mat_nmm.eq.0) then
-     ! No mantle, rho is already correct
-     rho_av = rho_core
-  else
-     ! Compute the valume fraction of the mantle, from the mass fractions.
-     !
-     ! The following is the solution of these two equations:
-     !
-     ! 1. rho_av  = rho_c*(1-vfrac_m) + rho_m*vfrac_m
-     ! 2. mfrac_m = rho_m*vfrac_m/rho
-     !
-     ! Given mfrac_m, rho_c, and rho_m, we solve for rho and vfrac_m
-     !
-     rho_av        = rho_core / (1.d0 + mfrac_mantle*(rho_core/rho_mantle-1.d0))
-     vfrac_mantle  = mfrac_mantle * rho_av / rho_mantle
-  endif
-
-  ! ----------------------------------------------------------------------
-  ! Now do the mixing, for all wavelengths
-  ! ----------------------------------------------------------------------
-
-  ! Loop over wavelengths
-  do il=1,nlam
-     ! ----------------
-     ! Core
-     ! ----------------
-     if (nm.eq.1 .and. p_c.eq.0) then
-        ! Solid core, single material, nothing to blend for the core
-        e1blend(il) = e1(1,il)
-        e2blend(il) = e2(1,il)
-     else
-        ! Blend the core materials
-        do im=1,mat_nmc
-           e_in(im) = dcmplx(e1(im,il),e2(im,il))
-        enddo
-        call Blender_vac(vfrac,mat_nmc,e_in,e_out)
-        e1blend(il) = dreal(e_out)
-        e2blend(il) = dimag(e_out)
-     endif
-     ! ----------------
-     ! Mantle
-     ! ----------------
-     if (mat_nmm.gt.0) then
-        ! We do have a mantle to add
-        if ( (mat_nmm.eq.1) .and. (p_m.eq.0) ) then
-           ! No Blending needed inside the mantle - just copy e1 and e2
-           ! Since it is onyl one material, we know it is index nm
-           e1mantle(il) = e1(nm,il)
-           e2mantle(il) = e2(nm,il)
-        else
-           ! Blend the mantle materials
-           do im=1,mat_nmm
-              e_in(im) = dcmplx(e1(im+mat_nmc,il),e2(im+mat_nmc,il))
-              vfm(im)  = vfrac(im+mat_nmc)
-           enddo
-           call Blender_vac(vfm,mat_nmm,e_in,e_out)
-           e1mantle(il) = dreal(e_out)
-           e2mantle(il) = dimag(e_out)
-        endif
-
-        ! Now we have the mantle material ready - put it on the core
-        call Blender_MG(e1blend(il),e2blend(il),e1mantle(il),e2mantle(il), &
-             vfrac_mantle,e1mg,e2mg)
-        e1blend(il) = e1mg
-        e2blend(il) = e2mg
-     endif
-  enddo ! end of wavelength loop over il
+  call mix_materials(p_c,p_m,mfrac0,nm,e1blend,e2blend,rho_av)
 
   ! ----------------------------------------------------------------------
   ! Write the derived n and k to a file, or to STDOUT
@@ -2166,15 +2045,10 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
      endif
   enddo
 
-  deallocate(e1,e2)
-  deallocate(e1mantle,e2mantle)
-
   deallocate(Mief11,Mief12,Mief22,Mief33,Mief34,Mief44)
   deallocate(mu,M1,M2,S21,D21)
   deallocate(Smat_mmf)
   
-  deallocate(vfrac,vfm)
-  deallocate(e_in)
   deallocate(f11,f12,f22,f33,f34,f44)
 
   deallocate(r,nr)
@@ -2184,6 +2058,296 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
 end subroutine ComputePart
 
 !!! **** Effective medium routines
+
+subroutine mix_materials(p_c,p_m,mfrac0,nm,e1blend,e2blend,rho_av)
+  ! ----------------------------------------------------------------------
+  ! Mix the materials in mat_e1 and mat_e2 at all wavelengths.
+  !
+  ! INPUT
+  !   p_c        The porosity of the core, volume fraction of vacuum
+  !   p_m        The porosity of the mantle, if there is one
+  !   mfrac0     An array of nm mass fractions for the various materials.
+  !   nm         The number of materials
+  !
+  ! OUTPUT
+  !   e1blend, e2blend   n and k of the grain, for each wavelength
+  !   rho_av             The density of the grain
+  ! ----------------------------------------------------------------------
+  use Defs
+  implicit none
+  integer                        :: nm,im,il
+  real (kind=dp)                 :: p_c,p_m          ! porosity, core and mantle
+  real (kind=dp)                 :: mfrac0(nm)       ! mass fractions, input
+  real (kind=dp)                 :: e1blend(nlam),e2blend(nlam)
+  real (kind=dp)                 :: rho_av,rho_core,rho_mantle
+  real (kind=dp)                 :: mfrac(nm)        ! mass fractions, modified
+  real (kind=dp)                 :: vfrac(nm),vfm(nm)
+  real (kind=dp)                 :: rho(nm)          ! specific material densities
+  real (kind=dp)                 :: vfrac_mantle     ! volume fraction of mantle
+  real (kind=dp)                 :: mfrac_mantle     ! mass   fraction of mantle
+  real (kind=dp)                 :: tot,tot2,mtot,vtot
+  real (kind=dp)                 :: e1mg,e2mg
+  real (kind=dp), allocatable    :: e1(:,:),e2(:,:)
+  real (kind=dp), allocatable    :: e1mantle(:),e2mantle(:)
+  complex (kind=dp)              :: e_in(nm),e_out
+
+  allocate(e1(nm,nlam),e2(nm,nlam))
+  allocate(e1mantle(nlam),e2mantle(nlam))
+
+  ! ----------------------------------------------------------------------
+  ! Make copies of arrays and numbers we want to change in this routine
+  ! without affecting values in the calling routine
+  ! ----------------------------------------------------------------------
+  mfrac(1:nm) = mfrac0(1:nm)
+  rho(1:nm)   = mat_rho(1:nm)
+  
+  ! ----------------------------------------------------------------------
+  ! Normalize the mass fractions
+  ! ----------------------------------------------------------------------
+  tot  = 0.0_dp; tot2 = 0.0_dp
+  do im=1,nm
+     tot = tot + mfrac(im)
+     if (mat_loc(im).eq.'mantle') tot2 = tot2 + mfrac(im)
+  enddo
+  mfrac = mfrac/tot
+  mfrac_mantle = tot2/tot
+
+  ! ----------------------------------------------------------------------
+  ! Copy the refractory index data for all materials into local arrays
+  ! ----------------------------------------------------------------------
+  ! We do this, because during mixing we overwrite some of the values
+  do im=1,nm
+     e1(im,1:nlam)    = mat_e1(im,1:nlam)
+     e2(im,1:nlam)    = mat_e2(im,1:nlam)
+  enddo
+
+  ! ----------------------------------------------------------------------
+  ! Core: Turn mass fractions into volume fractions, compute rho_core
+  ! ----------------------------------------------------------------------
+  mtot = 0.d0
+  vtot = 0.d0
+  do im = 1,mat_nmc
+     mtot = mtot + mfrac(im)
+     vfrac(im) = mfrac(im)/rho(im)
+     vtot      = vtot+vfrac(im)
+  enddo
+  rho_core  = mtot/vtot  ! No porosity included yet, will be done below
+  ! Normalize the volume fractions of the core
+  vfrac(1:mat_nmc) = vfrac(1:mat_nmc)/vtot
+  if (p_c .gt. 0.d0) then
+     vfrac(1:mat_nmc) = vfrac(1:mat_nmc)*(1.0_dp-p_c)
+     rho_core         = rho_core        *(1.0_dp-p_c)
+  endif
+
+  ! ----------------------------------------------------------------------
+  ! Mantle: Turn mass fractions into volume fractions, compute rho_mantle
+  ! ----------------------------------------------------------------------
+  if (mat_nmm .gt. 0) then
+     ! we do have mantle stuff
+     mtot = 0.d0
+     vtot = 0.d0
+     do im = mat_nmc+1,nm
+        mtot = mtot + mfrac(im)
+        vfrac(im) = mfrac(im)/rho(im)
+        vtot      = vtot+vfrac(im)
+     enddo
+     rho_mantle = mtot/vtot  ! No porosity included yet, will be done below
+     ! Normalize the volume fractions of the core
+     vfrac(mat_nmc+1:nm) = vfrac(mat_nmc+1:nm)/vtot
+     if (p_m .gt. 0.d0) then
+        vfrac(mat_nmc+1:nm) = vfrac(mat_nmc+1:nm)*(1.0_dp-p_m)
+        rho_mantle = rho_mantle *(1.0_dp-p_m)
+     endif
+  endif
+
+  ! ----------------------------------------------------------------------
+  ! Compute the average densities of the whole grain
+  ! ----------------------------------------------------------------------
+
+  if (mat_nmm.eq.0) then
+     ! No mantle, rho is already correct
+     rho_av = rho_core
+  else
+     ! Compute the valume fraction of the mantle, from the mass fractions.
+     !
+     ! The following is the solution of these two equations:
+     !
+     ! 1. rho_av  = rho_c*(1-vfrac_m) + rho_m*vfrac_m
+     ! 2. mfrac_m = rho_m*vfrac_m/rho
+     !
+     ! Given mfrac_m, rho_c, and rho_m, we solve for rho and vfrac_m
+     !
+     rho_av        = rho_core / (1.d0 + mfrac_mantle*(rho_core/rho_mantle-1.d0))
+     vfrac_mantle  = mfrac_mantle * rho_av / rho_mantle
+  endif
+
+  ! ----------------------------------------------------------------------
+  ! Now do the mixing, for all wavelengths
+  ! ----------------------------------------------------------------------
+
+  ! Loop over wavelengths
+  do il=1,nlam
+     ! ----------------
+     ! Core
+     ! ----------------
+     if (nm.eq.1 .and. p_c.eq.0) then
+        ! Solid core, single material, nothing to blend for the core
+        e1blend(il) = e1(1,il)
+        e2blend(il) = e2(1,il)
+     else
+        ! Blend the core materials
+        do im=1,mat_nmc
+           e_in(im) = dcmplx(e1(im,il),e2(im,il))
+        enddo
+        call Blender_vac(vfrac,mat_nmc,e_in,e_out)
+        e1blend(il) = dreal(e_out)
+        e2blend(il) = dimag(e_out)
+     endif
+     ! ----------------
+     ! Mantle
+     ! ----------------
+     if (mat_nmm.gt.0) then
+        ! We do have a mantle to add
+        if ( (mat_nmm.eq.1) .and. (p_m.eq.0) ) then
+           ! No Blending needed inside the mantle - just copy e1 and e2
+           ! Since it is onyl one material, we know it is index nm
+           e1mantle(il) = e1(nm,il)
+           e2mantle(il) = e2(nm,il)
+        else
+           ! Blend the mantle materials
+           do im=1,mat_nmm
+              e_in(im) = dcmplx(e1(im+mat_nmc,il),e2(im+mat_nmc,il))
+              vfm(im)  = vfrac(im+mat_nmc)
+           enddo
+           call Blender_vac(vfm,mat_nmm,e_in,e_out)
+           e1mantle(il) = dreal(e_out)
+           e2mantle(il) = dimag(e_out)
+        endif
+
+        ! Now we have the mantle material ready - put it on the core
+        call Blender_MG(e1blend(il),e2blend(il),e1mantle(il),e2mantle(il), &
+             vfrac_mantle,e1mg,e2mg)
+        e1blend(il) = e1mg
+        e2blend(il) = e2mg
+     endif
+  enddo ! end of wavelength loop over il
+
+  deallocate(e1,e2)
+  deallocate(e1mantle,e2mantle)
+end subroutine mix_materials
+
+subroutine choose_lambda_grid(p_c,p_m,mfrac0,nm)
+  ! ----------------------------------------------------------------------
+  ! Choose the wavelengths for the automatic grid (nlam=0).
+  !
+  ! When this routine is called, lam is a very fine grid.  We keep only
+  ! the wavelengths needed to sample the features of the mixed material.
+  ! A wavelength can go if log-log interpolation between its neighbors
+  ! is good enough for n, and for the absorption and the scattering of a
+  ! small grain.  There is also a maximum step, because the size of the
+  ! grains causes features as well.
+  !
+  ! INPUT
+  !   p_c        The porosity of the core, volume fraction of vacuum
+  !   p_m        The porosity of the mantle, if there is one
+  !   mfrac0     An array of nm mass fractions for the various materials.
+  !   nm         The number of materials
+  !
+  ! On return, nlam, lam, mat_e1, and mat_e2 are reduced to the new grid.
+  ! ----------------------------------------------------------------------
+  use Defs
+  use IOunits
+  implicit none
+  integer                        :: nm
+  real (kind=dp)                 :: p_c,p_m,mfrac0(nm)
+  real (kind=dp)                 :: tol              ! tolerance for the interpolation
+  real (kind=dp)                 :: stepmax = 0.12d0 ! maximum step in log(lam)
+  integer                        :: nmax    = 1000   ! maximum number of wavelengths
+  real (kind=dp), allocatable    :: e1(:),e2(:)      ! n and k of the mixed material
+  real (kind=dp), allocatable    :: x(:),y(:,:)      ! what we interpolate, y(x)
+  logical, allocatable           :: keep(:)          ! do we need this wavelength?
+  logical                        :: done
+  integer                        :: il,i,i1,i2,iworst
+  real (kind=dp)                 :: rho_av,w,err,errmax
+  complex (kind=dp)              :: m,alpha
+
+  allocate(e1(nlam),e2(nlam),x(nlam),y(3,nlam),keep(nlam))
+
+  ! ----------------------------------------------------------------------
+  ! Compute the quantities that need to be sampled well
+  ! ----------------------------------------------------------------------
+  call mix_materials(p_c,p_m,mfrac0,nm,e1,e2,rho_av)
+  do il=1,nlam
+     m       = dcmplx(e1(il),e2(il))
+     alpha   = (m**2-1d0)/(m**2+2d0)                      ! polarizability
+     x(il)   = log(lam(il))
+     y(1,il) = log(e1(il))
+     y(2,il) = log(max(dimag(alpha),1d-30)/lam(il))       ! absorption
+     y(3,il) = log(max(abs(alpha)**2,1d-30))              ! scattering
+  enddo
+
+  ! ----------------------------------------------------------------------
+  ! Start with the end points, and add wavelengths where they are needed
+  ! ----------------------------------------------------------------------
+  tol = 0.05d0
+1 continue
+  keep = .false.; keep(1) = .true.; keep(nlam) = .true.
+  done = .false.
+  do while (.not. done)
+     done = .true.
+     i1   = 1
+     do i2=2,nlam
+        if (keep(i2)) then
+           ! i1 and i2 are neighbors in the current grid.  Find the point
+           ! between them where the interpolation is worst.
+           errmax = 0d0
+           do il=i1+1,i2-1
+              w = (x(il)-x(i1)) / (x(i2)-x(i1))
+              do i=1,3
+                 err = abs( y(i,il) - (1d0-w)*y(i,i1) - w*y(i,i2) )
+                 if (err .gt. errmax) then
+                    errmax = err; iworst = il
+                 endif
+              enddo
+           enddo
+           if (errmax .gt. log(1d0+tol)) then
+              keep(iworst) = .true.
+              done = .false.
+           else if ((x(i2)-x(i1).gt.stepmax) .and. (i2-i1.gt.1)) then
+              keep((i1+i2)/2) = .true.
+              done = .false.
+           endif
+           i1 = i2
+        endif
+     enddo
+  enddo
+  if (count(keep) .gt. nmax) then
+     ! Probably noise in the data, so we do not try to follow all of it
+     tol = tol*1.5d0
+     goto 1
+  endif
+  if ((tol.gt.0.051d0) .and. (.not. quiet)) then
+     write(stde,'("WARNING: Too much structure or noise in n and k, tolerance for the")')
+     write(stde,'("         automatic wavelength grid increased to ",f5.2)') tol
+  endif
+
+  ! ----------------------------------------------------------------------
+  ! Move the wavelengths we keep to the beginning of the arrays
+  ! ----------------------------------------------------------------------
+  i = 0
+  do il=1,nlam
+     if (keep(il)) then
+        i = i+1
+        lam(i)         = lam(il)
+        mat_e1(1:nm,i) = mat_e1(1:nm,il)
+        mat_e2(1:nm,i) = mat_e2(1:nm,il)
+     endif
+  enddo
+  nlam = i
+  if (.not. quiet) write(stde,'("Automatic wavelength grid with ",I5," points")') nlam
+
+  deallocate(e1,e2,x,y,keep)
+end subroutine choose_lambda_grid
 
 subroutine Blender_vac(abun,nm,e_in,e_out)
   ! ----------------------------------------------------------------------
@@ -3323,9 +3487,16 @@ subroutine prepare_sparse()
   implicit none
   integer i,il
   real (kind=dp) f
-  f = lam(nlam)/lam(nlam-1)
   ! Make sure the intervals span at least one grid step
   do i=1,nsparse
+     ! Find the largest step in this region, the grid may be irregular
+     f = 1d0
+     do il=1,nlam-1
+        if ((max(lam(il),lam(il+1)).ge.scatlammin(i)) .and. &
+             (min(lam(il),lam(il+1)).le.scatlammax(i))) then
+           f = max(f,lam(il+1)/lam(il),lam(il)/lam(il+1))
+        endif
+     enddo
      if (scatlammax(i)/scatlammin(i).lt.f) then
         scatlammin(i) = scatlammin(i)/sqrt(f)/1.0001
         scatlammax(i) = scatlammax(i)*sqrt(f)*1.0001

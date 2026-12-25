@@ -202,6 +202,18 @@ my $tests = [
    cmd => "./optool 0.1:0.2186:1.67 -mie -a 100 100 -l 4.18 -o $dir",
    glob => "$dir/dustkappa.dat"},
 
+  # Automatic wavelength grid, for a mixture with a mantle
+  {name => 'auto-grid',
+   prepare => "rm -f $dir/dustkappa.dat",
+   cmd => "./optool -q pyr 0.7 c 0.1 -m h2o-w 0.2 -p 0.25 -a 0.1 1 3.5 5 -nlam 0 -o $dir",
+   glob => "$dir/dustkappa.dat"},
+
+  # Sparse file with an irregular grid, the last step is very small
+  {name => 'auto-grid-sparse',
+   prepare => "rm -f $dir/dustkapscatmat.dat",
+   cmd => "./optool -q co2-c -a 0.1 1 3.5 3 -l 1 15.3 0 -sparse 2.2 -s 30 -o $dir",
+   glob => "$dir/dustkapscatmat.dat"},
+
   # The cold silicate, a file with many wavelengths
   {name => 'material-sil-cold',
    prepare => "rm -f $dir/dustkappa.dat",
