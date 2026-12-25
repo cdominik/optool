@@ -196,6 +196,12 @@ my $tests = [
    cmd => "./optool 1.4873:4.7e-6:2.65 -mie -a 0.1 0.1 -l 0.6 -o $dir",
    glob => "$dir/dustkappa.dat"},
 
+  # A large sphere with |m|<1: the Mie sum needs more terms than |m|x
+  {name => 'mie-large-small-index',
+   prepare => "rm -f $dir/dustkappa.dat",
+   cmd => "./optool 0.1:0.2186:1.67 -mie -a 100 100 -l 4.18 -o $dir",
+   glob => "$dir/dustkappa.dat"},
+
   # The cold silicate, a file with many wavelengths
   {name => 'material-sil-cold',
    prepare => "rm -f $dir/dustkappa.dat",

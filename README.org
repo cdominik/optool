@@ -168,6 +168,10 @@ See the [[file:UserGuide.pdf][User Guide]] for more information.
        high.  With =-mie=, the limit is now 1e-12.  For DHS and for
        the T-matrix method (spheroids) it is still 1e-4, and =optool=
        prints a warning when it applies the limit.
+  - Bug fix: large grains with a small refractive index ::
+       For compact spheres much larger than the wavelength, the
+       absorption was too low, sometimes almost zero, where |m| is
+       smaller than 1, for example in the strong bands of ices.
   - List the additional data ::
        =optool -list-data [PATTERN]= prints the keys for the
        additional refractive index data, =optool -update-data= gets

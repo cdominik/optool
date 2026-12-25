@@ -885,7 +885,9 @@ subroutine scatmat( u, wth, m, lambda, idis, &
         x    = rtox*r(i)
         nmax = x + 4.05D0*x**(1.D0/3.D0) + 20
         nfi  = nmax+60
-        zabs = x*cdabs(m)
+        ! D is needed up to nmax, so nD must be larger than nmax, also when
+        ! |m|<1.  Without the max, the last terms of D were not defined.
+        zabs = x*max(cdabs(m),1.D0)
         nD   = zabs + 4.05D0*zabs**(1.D0/3.D0) + 70
         
 	allocate(an(max(nD,nfi,nmax)))
