@@ -27,7 +27,7 @@ subroutine usage()
   write(stdo,'("")')
   write(stdo,'("===============================================================================")')
   write(stdo,'("optool - dust opacities from the command line")')
-  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 2.2")')
+  write(stdo,'("         Dominik, Min, Tazaki 2021, https://ascl.net/2104.010, version 2.3")')
   write(stdo,'("")')
   write(stdo,'("-c                        List available materials")')
   write(stdo,'("-c KEY-or-FILE [Mfrac]    Add material with mass fraction. -c may be omitted")')
@@ -48,6 +48,9 @@ subroutine usage()
   write(stdo,'("-h [OPT]; -man            Show this msg or help on -OPT; Show the full manual")')
   write(stdo,'("-q; -v; -err              Quiet or more verbose on STDOUT//exit code 1 on fail")')
   write(stdo,'("-xlim XLIM                Switch to Mie for speed at x=XLIM")')
+  write(stdo,'("-update-data              Get the current list of keys for additional lnk data")')
+  write(stdo,'("-update-data-force        Same, and get all downloaded lnk files again")')
+  write(stdo,'("-list-data [PATTERN]      List the keys for additional lnk data")')
   write(stdo,'("===============================================================================")')
 end subroutine usage
 
@@ -190,6 +193,8 @@ program optool
   logical         :: string_is_number! functions to test arguments
   logical         :: is_key_or_file  ! functions to test arguments
   logical         :: is_file         ! functions to test arguments
+  logical         :: find_external_lnk ! function, look up external lnk key
+  character*500   :: lnkfile         ! file path for an external lnk key
   logical         :: file_exists     ! return value
 
   ! Store and check for file names
@@ -292,8 +297,21 @@ program optool
         call manual('all'); stop
 
      case('-version')
-        write(stdo,*) "OpTool version 2.2, December 2026, (c) C. Dominik, M. Min & R. Tazaki"
+        write(stdo,*) "OpTool version 2.3, December 2026, (c) C. Dominik, M. Min & R. Tazaki"
         stop
+
+     case('-update-data')
+        call update_external_data(.false.); stop
+
+     case('-update-data-force')
+        call update_external_data(.true.); stop
+
+     case('-list-data')
+        ! An optional pattern selects the keys to show
+        value = ' '
+        if (i .lt. iargc()) call getarg(i+1,value)
+        if (value(1:1) .eq. '-') value = ' '
+        call list_external_data(value); stop
 
         ! ----------------------------------------------------------------------
         ! Definition of a material for the mix
@@ -309,7 +327,8 @@ program optool
         ! First value is the material key or refindex file path
         call getarg(i,value); read(value,'(A)') mat_lnk(nm)
         if ((value .eq. '?') .or. (value .eq. '')) then
-           call ListBuiltinMaterials(); stop
+           call ListBuiltinMaterials()
+           call hint_external_data(); stop
         endif
 
         ! Set the type
@@ -345,8 +364,11 @@ program optool
            mat_cmd(nm) = .false.
            ! Check if this is a valid material key or a file
            if (.not. is_key_or_file(trim(value),.true.)) then
-              write(stde,*) "ERROR: not a material key or lnk file: ",trim(value)
-              call stoperror
+              ! Maybe a key for a file in the external data directory
+              if (.not. find_external_lnk(trim(value),lnkfile,.true.)) then
+                 write(stde,*) "ERROR: not a material key or lnk file: ",trim(value)
+                 call stoperror
+              endif
            endif
         endif
                 
@@ -677,6 +699,7 @@ program optool
            call getarg(i+1,value)
            if ((.not. quiet) .and. &
                 (is_key_or_file(trim(value),.false.) .or. &
+                find_external_lnk(trim(value),lnkfile,.false.) .or. &
                 string_is_n_numbers(trim(value),3))) then
               ! The optional -radmc label is also a material key, this is ambiguous
               write(stde,*) "WARNING: Ambiguous argument could be meant as (another) material key"
@@ -1111,7 +1134,17 @@ program optool
         mat_e1(im,1:nlam)    = mat_rfn(im)
         mat_e2(im,1:nlam)    = mat_rfk(im)
      else
-        call GetAndRegridLNK(mat_lnk(im),lam(1:nlam),e1d(1:nlam),e2d(1:nlam), &
+        lnkfile = mat_lnk(im)
+        if (.not. is_key_or_file(trim(mat_lnk(im)),.true.)) then
+           ! A key for a file in the external data directory
+           if (find_external_lnk(trim(mat_lnk(im)),lnkfile,.true.)) then
+              if (.not. quiet) then
+                 write(stde,'("Reading external lnk file: ",A)') trim(lnkfile)
+                 write(stde,'("   Please cite the original source of this data, see the file header.")')
+              endif
+           endif
+        endif
+        call GetAndRegridLNK(lnkfile,lam(1:nlam),e1d(1:nlam),e2d(1:nlam), &
              nlam,.true.,mat_rho(im))
         if (mat_rho(im) .le. 0.d0) then
            write(stde,'("ERROR: Density of material must be >0, but rho=",f6.2," in ",A)') &
@@ -1319,7 +1352,16 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
 
   real (kind=dp)                 :: cext, csca, cabs, dcabs, dcsca
   real (kind=dp)                 :: qext, qsca, qabs, gqsc
-  real (kind=dp)                 :: qabsdqext_min = 1d-4 ! qabs no smaller than this fraction
+  ! Absorption is extinction minus scattering.  When there is hardly
+  ! any absorption, that difference is numerical noise and can even be
+  ! negative, so we do not let it fall below a fraction of extinction.
+  ! The hollow spheres of DHS (DMiLay) and the T-matrix method for
+  ! spheroids need a much higher limit than compact spheres (Mie).
+  real (kind=dp)                 :: qabsdqext_min = 1d-4      ! the limit for DHS and the T-matrix
+  real (kind=dp)                 :: qabsdqext_min_mie = 1d-12 ! the limit for Mie
+  real (kind=dp)                 :: qmin                      ! the limit that applies
+  integer                        :: nfixed                    ! how often the DHS limit was applied
+  logical, save                  :: warned_qabs = .false.     ! say it only once in a run
 
   real (kind=dp), allocatable    :: f11(:),    f12(:),    f22(:),    f33(:),    f34(:),    f44(:)
   real (kind=dp), allocatable    :: Mief11(:), Mief12(:), Mief22(:), Mief33(:), Mief34(:), Mief44(:)
@@ -1658,6 +1700,7 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   ! Start the main loop over all wavelengths
   ! ----------------------------------------------------------------------
   ndone = 0; if (progress) call tellertje(ndone,nlam,quiet)
+  nfixed = 0
   !$OMP parallel do if (.not. split)                                      &
   !$OMP default(none)                                                     &
   !$OMP private(f11,f12,f22,f33,f34,f44)                                  &
@@ -1665,15 +1708,15 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
   !$OMP shared(nf,ifmn,ns,p_c,rho_av,wf,f)                                &
   !$OMP shared(split,progress,ndone,nang,chopangle)                       &
   !$OMP shared(quiet,debug,verbose)                                       &
-  !$OMP shared(qabsdqext_min)                                             &
-  !$OMP shared(xlim,xlim_dhs,sph_ba)                                      &
+  !$OMP shared(qabsdqext_min,qabsdqext_min_mie,nfixed)                    &
+  !$OMP shared(xlim,xlim_dhs,xlim_sph,sph_ba)                             &
   !$OMP shared(stde,stdo,stdi)                                            &
   !$OMP private(r1,is,if,rcore,rad,ichop)                                 &
   !$OMP private(csca,cabs,cext,mass,vol)                                  &
   !$OMP private(cemie,csmie,camie,e1mie,e2mie,rmie,lmie)                  &
   !$OMP private(qabs,qsca,qext,gqsc)                                      &
   !$OMP private(dcsca,dcabs,V)                                            &
-  !$OMP private(err,spheres,toolarge)                                     &
+  !$OMP private(err,spheres,toolarge,qmin)                                &
   !$OMP private(m1,m2,d21,s21,m,mconj,wvno,wvno1,m_in)                    &
   !$OMP private(Mief11,Mief12,Mief22,Mief33,Mief34,Mief44)                &
   !$OMP private(tot,tot2)                                                 &
@@ -1731,7 +1774,9 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
                       nang/2, qext, qsca, qabs, gqsc, &
                       m1, m2, s21, d21, nang, err)
               endif
+              qmin = qabsdqext_min
               if (err.eq.1 .or. spheres.eq.1 .or. toolarge.eq.1) then
+                 qmin = qabsdqext_min_mie
                  ! Here we can do a Mie computation (homogeneous sphere) under
                  ! specific circumstances.
                  !
@@ -1840,13 +1885,17 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
                  f44(j) = f44(j) + wf(if)*nr(is)*Mief44(j)*csmie
               enddo
               camie = cemie-csmie
-              if (camie .lt. cemie*qabsdqext_min) then
+              if (camie .lt. cemie*qmin) then
                  ! Catches the case when there is no absorption
                  ! Also catches the numerical problem with DMiLay,
                  ! where csabs can become negative
                  if (debug) write(stde,*) "WARNING: Fixing too small qabs at lam=",lam(ilam),"a=",r1
-                 camie = cemie*1d-4
+                 camie = cemie*qmin
                  cemie = camie+csmie
+                 if (qmin .ge. qabsdqext_min) then
+                    !$OMP atomic
+                    nfixed = nfixed+1
+                 endif
               endif
               cext = cext + wf(if)*nr(is)*cemie
               csca = csca + wf(if)*nr(is)*csmie
@@ -1963,10 +2012,23 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
            call spheroid(r1,lam(ilam),m,sph_ba,cemie,csmie, &
                 Mief11,Mief12,Mief22,Mief33,Mief34,Mief44,nang)
            camie = cemie-csmie
-           if (camie .lt. cemie*qabsdqext_min) then
+           ! The T-matrix method needs the high limit.  Outside its
+           ! range, the grain is a dipole or is treated like a sphere,
+           ! and both are as accurate as Mie.  See subroutine spheroid.
+           if ((abs(sph_ba-1d0) .lt. 1d-6) .or. (r1*wvno*abs(m) .lt. 1d-2) &
+                .or. (r1*wvno .ge. xlim_sph)) then
+              qmin = qabsdqext_min_mie
+           else
+              qmin = qabsdqext_min
+           endif
+           if (camie .lt. cemie*qmin) then
               ! Catches the case when there is no absorption
-              camie = cemie*1d-4
+              camie = cemie*qmin
               cemie = camie+csmie
+              if (qmin .ge. qabsdqext_min) then
+                 !$OMP atomic
+                 nfixed = nfixed+1
+              endif
            endif
            do j=1,nang
               f11(j) = f11(j) + nr(is)*Mief11(j)*csmie
@@ -2079,6 +2141,20 @@ subroutine ComputePart(p,isplit,amin,amax,apow,amean,asig,na,fmax,mmf_a0,mmf_str
 
   enddo   ! end loop ilam over wavelength
   !$OMP end parallel DO
+
+  ! Tell the user if absorption was limited from below.  With -d, this
+  ! routine runs once for each grain size, say it only once.
+  if ((nfixed .gt. 0) .and. (.not. quiet)) then
+     !$OMP critical (warn_qabs)
+     if (.not. warned_qabs) then
+        warned_qabs = .true.
+        write(stde,'("WARNING: Absorption is too weak to be computed with this method,")')
+        write(stde,'("         for some sizes and wavelengths.  It was set to 1e-4 of the")')
+        write(stde,'("         extinction there.  Only -mie can compute absorption that weak,")')
+        write(stde,'("         but that is for compact spheres, a different grain shape.")')
+     endif
+     !$OMP end critical (warn_qabs)
+  endif
 
   ! Check if any g values exactly zero, pointing to issues with the scattering calculations 
   p%scat_ok = .true.
@@ -2311,6 +2387,513 @@ function make_file_path(directory,file)
   endif
   return
 end function make_file_path
+
+function find_external_lnk(key,path,fetch)
+  !
+  ! Look for KEY in the index of the external lnk files and return the
+  ! path to the file in PATH.  The function value says if the key was
+  ! found and the file is there.
+  !
+  ! The external files are the ones in the git repository
+  ! optool-additional-refind-data.  We look for a local copy of it in
+  ! the directory given by the environment variable OPTOOL_DATA, or in
+  ! ~/.optool if that is not set.  The file lnk_index.txt in that
+  ! directory has lines with a key and the path of the file relative
+  ! to the directory.  Case does not matter for the key.
+  !
+  ! With FETCH, the index and the file are downloaded into that
+  ! directory if they are not there, and a key that is in the index
+  ! but cannot be used is an error.  Without FETCH, nothing is
+  ! downloaded and the function only returns .false.
+  !
+  use IOunits
+  implicit none
+  character*(*)  :: key
+  character*500  :: path
+  logical        :: fetch,find_external_lnk
+  character*500  :: dir,indexfile,make_file_path,k,p,t
+  character*1000 :: line
+  character*500  :: lowercase_string
+  logical        :: there,looks_like_external_key,external_path_ok
+  integer        :: ios
+
+  find_external_lnk = .false.
+  path = ' '
+  if (key .eq. ' ') return
+
+  call external_data_directory(dir)
+  if (dir .eq. ' ') return
+  indexfile = make_file_path(dir,'lnk_index.txt')
+  inquire (file=trim(indexfile),exist=there)
+  if (.not. there) then
+     ! Get the index, but only for something that could be a key.  We
+     ! do not want to go to the network for every misspelled file name.
+     if (.not. (fetch .and. looks_like_external_key(key))) return
+     call download_external_data('lnk_index.txt',indexfile,there)
+     if (.not. there) return
+  endif
+
+  open(unit=91,file=trim(indexfile),status='old',action='read',iostat=ios)
+  if (ios .ne. 0) return
+  do
+     read(91,'(A)',iostat=ios) line
+     if (ios .ne. 0) exit
+     call split_index_line(line,k,p,t)
+     if (k .eq. ' ') cycle
+     if (lowercase_string(k) .ne. lowercase_string(key)) cycle
+     ! This is the line we are looking for
+     close(unit=91)
+     ! The index may come from the network, so be careful with the path
+     if ((.not. external_path_ok(p)) &
+          .or. (len_trim(dir)+len_trim(p)+1 .gt. len(path))) then
+        if (fetch) then
+           write(stde,'("ERROR: Cannot use the path for key ",A," in ",A)') trim(key),trim(indexfile)
+           write(stde,'("       ",A)') trim(p)
+           call stoperror
+        endif
+        return
+     endif
+     path = make_file_path(dir,trim(p))
+     inquire (file=trim(path),exist=there)
+     if ((.not. there) .and. fetch) then
+        call download_external_data(trim(p),path,there)
+        if (.not. there) then
+           write(stde,'("ERROR: Key ",A," is in the index ",A)') trim(key),trim(indexfile)
+           write(stde,'("       but the file is not there and could not be downloaded:")')
+           write(stde,'("       ",A)') trim(path)
+           write(stde,'("       You can get all files with")')
+           write(stde,'("         git clone https://github.com/cdominik/optool-additional-refind-data")')
+           write(stde,'("       and set the environment variable OPTOOL_DATA to that directory.")')
+           call stoperror
+        endif
+     endif
+     if (.not. there) then
+        path = ' '
+        return
+     endif
+     find_external_lnk = .true.
+     return
+  enddo
+  close(unit=91)
+  return
+end function find_external_lnk
+
+subroutine list_external_data(pattern)
+  !
+  ! List the keys for the external lnk files, from the index
+  ! lnk_index.txt in the data directory.  This is what the option
+  ! -list-data does.  With PATTERN, show only the keys where the key
+  ! or the path of the file contains that string, case does not
+  ! matter.  The keys are grouped by the directory of the file, which
+  ! is named after the paper the data come from.  A star marks the
+  ! files that are already here.  Nothing is downloaded.
+  !
+  use IOunits
+  implicit none
+  character*(*)  :: pattern
+  character*500  :: dir,indexfile,make_file_path,k,p,t,group,lastgroup,pat
+  character*500  :: lowercase_string
+  character*1000 :: line
+  logical        :: there,external_path_ok
+  integer        :: ios,l,nkeys,nshown,nhere
+
+  call external_data_directory(dir)
+  indexfile = ' '
+  there = .false.
+  if (dir .ne. ' ') then
+     indexfile = make_file_path(dir,'lnk_index.txt')
+     inquire (file=trim(indexfile),exist=there)
+  endif
+  if (.not. there) then
+     write(stde,'("ERROR: No list of keys for the additional lnk data.")')
+     write(stde,'("       To get it, run: optool -update-data")')
+     call stoperror
+  endif
+  open(unit=91,file=trim(indexfile),status='old',action='read',iostat=ios)
+  if (ios .ne. 0) then
+     write(stde,'("ERROR: Cannot read ",A)') trim(indexfile)
+     call stoperror
+  endif
+  pat = lowercase_string(pattern)
+  nkeys = 0; nshown = 0; nhere = 0; lastgroup = ' '
+  do
+     read(91,'(A)',iostat=ios) line
+     if (ios .ne. 0) exit
+     call split_index_line(line,k,p,t)
+     if ((k .eq. ' ') .or. (.not. external_path_ok(p))) cycle
+     nkeys = nkeys+1
+     if (pat .ne. ' ') then
+        if ((index(lowercase_string(k),trim(pat)) .eq. 0) .and. &
+             (index(lowercase_string(p),trim(pat)) .eq. 0)) cycle
+     endif
+     ! The group is the directory of the file
+     l = index(p,'/')
+     if (l .gt. 1) then
+        group = p(1:l-1)
+     else
+        group = '(top directory)'
+     endif
+     if (group .ne. lastgroup) then
+        if (nshown .gt. 0) write(stdo,'("")')
+        write(stdo,'(A)') trim(group)
+        lastgroup = group
+     endif
+     nshown = nshown+1
+     inquire (file=trim(make_file_path(dir,trim(p))),exist=there)
+     if (there) then
+        nhere = nhere+1
+        write(stdo,'("  * ",A)') trim(k)
+     else
+        write(stdo,'("    ",A)') trim(k)
+     endif
+  enddo
+  close(unit=91)
+  if (nshown .gt. 0) write(stdo,'("")')
+  if (pat .ne. ' ') then
+     write(stdo,'(I0," of ",I0," keys contain """,A,""".")') nshown,nkeys,trim(pattern)
+  else
+     write(stdo,'(I0," keys.")') nkeys
+  endif
+  if (nshown .gt. 0) then
+     write(stdo,'("* = the file is here (",I0,"). Others are downloaded when they are used.")') nhere
+     write(stdo,'("List from ",A)') trim(indexfile)
+  endif
+end subroutine list_external_data
+
+subroutine hint_external_data()
+  ! Below the list of built-in materials, say that there is more.
+  use IOunits
+  implicit none
+  character*500  :: dir,indexfile,make_file_path,k,p,t
+  character*1000 :: line
+  logical        :: there
+  integer        :: ios,nkeys
+  call external_data_directory(dir)
+  if (dir .eq. ' ') return
+  indexfile = make_file_path(dir,'lnk_index.txt')
+  inquire (file=trim(indexfile),exist=there)
+  if (.not. there) then
+     write(stdo,'("More materials: optool -update-data gets a list of keys for additional data.")')
+     return
+  endif
+  open(unit=91,file=trim(indexfile),status='old',action='read',iostat=ios)
+  if (ios .ne. 0) return
+  nkeys = 0
+  do
+     read(91,'(A)',iostat=ios) line
+     if (ios .ne. 0) exit
+     call split_index_line(line,k,p,t)
+     if (k .ne. ' ') nkeys = nkeys+1
+  enddo
+  close(unit=91)
+  write(stdo,'("More materials: optool -list-data [PATTERN] shows ",I0," keys for additional data.")') nkeys
+end subroutine hint_external_data
+
+subroutine external_data_directory(dir)
+  ! Return in DIR the directory with the external lnk files: the one
+  ! named by the environment variable OPTOOL_DATA, or ~/.optool.
+  ! DIR is empty if neither can be found.
+  implicit none
+  character*500 :: dir,home,make_file_path
+  call getenv('OPTOOL_DATA',dir)
+  if (dir .eq. ' ') then
+     call getenv('HOME',home)
+     if (home .ne. ' ') dir = make_file_path(home,'.optool')
+  endif
+end subroutine external_data_directory
+
+subroutine split_index_line(line,key,path,version)
+  ! Split a line of the index of the external lnk files into the key,
+  ! the path of the file, and the version of the file.  The version is
+  ! empty in an index written before optool 2.3.  KEY is empty for a
+  ! comment or an empty line.
+  implicit none
+  character*(*)  :: line,key,path,version
+  character*1000 :: rest
+  integer        :: l
+  key = ' '; path = ' '; version = ' '
+  rest = adjustl(line)
+  if ((rest .eq. ' ') .or. (rest(1:1) .eq. '#')) return
+  l = index(rest,' ')
+  key  = rest(1:l-1)
+  rest = adjustl(rest(l:))
+  if (rest .eq. ' ') return
+  l = index(rest,' ')
+  path = rest(1:l-1)
+  rest = adjustl(rest(l:))
+  if (rest .eq. ' ') return
+  l = index(rest,' ')
+  version = rest(1:l-1)
+end subroutine split_index_line
+
+function external_path_ok(p)
+  ! Check the path of a file in the index of the external lnk files.
+  ! The index may come from the network, and the path is used for a
+  ! file name and in a URL.
+  implicit none
+  character*(*) :: p
+  logical       :: external_path_ok
+  external_path_ok = .not. ( &
+       (verify(trim(p),'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ' &
+       // '0123456789-_+=:./') .ne. 0) .or. (index(p,'..') .ne. 0) &
+       .or. (p(1:1) .eq. '/') .or. (p(1:1) .eq. '-') .or. (p .eq. ' '))
+end function external_path_ok
+
+subroutine update_external_data(force)
+  !
+  ! Download the current index of the external lnk files into the
+  ! directory where optool looks for these files, and bring the lnk
+  ! files that are already in that directory up to date.  This is
+  ! what the option -update-data does.  Other lnk files are downloaded
+  ! when they are used.
+  !
+  ! The index has a version for each file.  A file that is here is
+  ! downloaded again if its version in the new index differs from the
+  ! one in the old index, or if the old version is not known.  If the
+  ! content did change, the old file is kept with .old added to the
+  ! name.  The new index is put into place only when all of this
+  ! worked, so that after a failure, the next run tries again.
+  !
+  ! With FORCE, all lnk files that are here are downloaded again, also
+  ! the ones for which the version has not changed.
+  !
+  use IOunits
+  implicit none
+  character*500  :: dir,indexfile,newindex,make_file_path
+  character*500  :: k,p,t,path,newfile
+  character*500, allocatable :: oldpath(:),oldversion(:)
+  character*1000 :: line
+  character*4000 :: cmd
+  logical        :: force,ok,there,known,external_path_ok
+  integer        :: n,ios,nold,nnew,i,stat,cstat,nupdated,nchecked,nfailed
+
+  call external_data_directory(dir)
+  if (dir .eq. ' ') then
+     write(stde,'("ERROR: No directory for the data. Set the environment variable OPTOOL_DATA")')
+     call stoperror
+  endif
+  ! In a clone of the repository, git has to do this.
+  inquire (file=trim(make_file_path(dir,'.git/HEAD')),exist=there)
+  if (there) then
+     write(stde,'("ERROR: ",A," is a git repository.")') trim(dir)
+     write(stde,'("       Update it with   git pull")')
+     call stoperror
+  endif
+  indexfile = make_file_path(dir,'lnk_index.txt')
+  newindex  = trim(indexfile) // '.new'
+
+  ! Remember the files and versions in the index we have now
+  nold = 0
+  do i=1,2
+     ! First count the lines, then read them
+     if (i .eq. 2) allocate(oldpath(nold+1),oldversion(nold+1))
+     n = 0
+     open(unit=91,file=trim(indexfile),status='old',action='read',iostat=ios)
+     do while (ios .eq. 0)
+        read(91,'(A)',iostat=ios) line
+        if (ios .ne. 0) exit
+        call split_index_line(line,k,p,t)
+        if (k .eq. ' ') cycle
+        n = n+1
+        if (i .eq. 2) then
+           oldpath(n) = p; oldversion(n) = t
+        endif
+     enddo
+     close(unit=91,iostat=ios)
+     nold = n
+  enddo
+
+  call download_external_data('lnk_index.txt',newindex,ok)
+  if (.not. ok) then
+     write(stde,'("ERROR: Could not download the list of keys to ",A)') trim(indexfile)
+     call stoperror
+  endif
+
+  ! Go through the new index, and look at the files that are here
+  nnew = 0; nupdated = 0; nchecked = 0; nfailed = 0
+  open(unit=91,file=trim(newindex),status='old',action='read',iostat=ios)
+  do while (ios .eq. 0)
+     read(91,'(A)',iostat=ios) line
+     if (ios .ne. 0) exit
+     call split_index_line(line,k,p,t)
+     if (k .eq. ' ') cycle
+     nnew = nnew+1
+     ! Is this file in the old index, and with which version?
+     known = .false.
+     do i=1,nold
+        if (oldpath(i) .eq. p) then
+           known = (oldversion(i) .ne. ' ') .and. (oldversion(i) .eq. t)
+           oldpath(i) = ' '      ! still in the index
+           exit
+        endif
+     enddo
+     if (known .and. (.not. force)) cycle
+     if (.not. external_path_ok(p)) cycle
+     if (len_trim(dir)+len_trim(p)+5 .gt. len(path)) cycle
+     path = make_file_path(dir,trim(p))
+     inquire (file=trim(path),exist=there)
+     if (.not. there) cycle
+     ! We have this file, and it may have changed.  Get it again.
+     nchecked = nchecked+1
+     newfile  = trim(path) // '.new'
+     call download_external_data(trim(p),newfile,ok)
+     if (.not. ok) then
+        nfailed = nfailed+1
+        write(stde,'("WARNING: Could not download ",A)') trim(p)
+        cycle
+     endif
+     ! Exit status 0: same content.  3: the file was replaced.
+     cmd = "if cmp -s '" // trim(path) // "' '" // trim(newfile) // "'; then " &
+          // "rm -f '" // trim(newfile) // "'; else " &
+          // "mv -f '" // trim(path) // "' '" // trim(path) // ".old' && " &
+          // "mv -f '" // trim(newfile) // "' '" // trim(path) // "' && exit 3; exit 1; fi"
+     stat = 1; cstat = 1
+     call execute_command_line(trim(cmd),exitstat=stat,cmdstat=cstat)
+     if ((cstat .eq. 0) .and. (stat .eq. 3)) then
+        nupdated = nupdated+1
+        write(stdo,'("Updated ",A)') trim(path)
+        write(stdo,'("   The old file is kept as ",A,".old")') trim(path)
+     else if ((cstat .ne. 0) .or. (stat .ne. 0)) then
+        nfailed = nfailed+1
+        write(stde,'("WARNING: Could not replace ",A)') trim(path)
+     endif
+  enddo
+  close(unit=91)
+
+  ! Files of the old index that are not in the new one
+  do i=1,nold
+     if ((oldpath(i) .eq. ' ') .or. (.not. external_path_ok(oldpath(i)))) cycle
+     if (len_trim(dir)+len_trim(oldpath(i))+1 .gt. len(path)) cycle
+     path = make_file_path(dir,trim(oldpath(i)))
+     inquire (file=trim(path),exist=there)
+     if (there) write(stdo,'("No longer in the list, but the file is still here: ",A)') trim(path)
+  enddo
+  deallocate(oldpath,oldversion)
+
+  if (nfailed .gt. 0) then
+     cmd = "rm -f '" // trim(newindex) // "'"
+     call execute_command_line(trim(cmd),exitstat=stat,cmdstat=cstat)
+     write(stde,'("ERROR: Not all files could be updated (",I0," failed), so the list of")') nfailed
+     write(stde,'("       keys is still the old one.  Try again later.")')
+     call stoperror
+  endif
+  cmd = "mv -f '" // trim(newindex) // "' '" // trim(indexfile) // "'"
+  stat = 1; cstat = 1
+  call execute_command_line(trim(cmd),exitstat=stat,cmdstat=cstat)
+  if ((stat .ne. 0) .or. (cstat .ne. 0)) then
+     write(stde,'("ERROR: Could not write ",A)') trim(indexfile)
+     call stoperror
+  endif
+  write(stdo,'(I0," keys for external lnk files are now in ",A)') nnew,trim(indexfile)
+  if (nchecked .gt. 0) then
+     write(stdo,'("Checked the lnk files that are here: ",I0," downloaded again, ",I0," had changed.")') &
+          nchecked,nupdated
+  endif
+end subroutine update_external_data
+
+function looks_like_external_key(name)
+  ! Check if NAME starts like the key of an external lnk file, with
+  ! author and year of a paper:  demyk2022-...
+  implicit none
+  character*(*) :: name
+  logical       :: looks_like_external_key
+  integer       :: l,n
+  looks_like_external_key = .false.
+  if (index(name,'/') .ne. 0) return
+  l = index(name,'-')
+  if (l .lt. 6) return
+  if (len_trim(name) .le. l) return
+  ! An optional letter after the year, like in 2017a
+  n = l-1
+  if (verify(name(n:n),'abcdefghijklmnopqrstuvwxyz') .eq. 0) n = n-1
+  if (n .lt. 5) return
+  if (verify(name(n-3:n),'0123456789') .ne. 0) return
+  if (verify(name(1:n-4),'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ') .ne. 0) return
+  looks_like_external_key = .true.
+end function looks_like_external_key
+
+subroutine download_external_data(relpath,dest,ok)
+  !
+  ! Download the file RELPATH of the repository with the external lnk
+  ! files, and store it as DEST.  OK says if DEST is there afterwards.
+  !
+  ! The files come from the URL in the environment variable
+  ! OPTOOL_DATA_URL, to which RELPATH is appended.  The default is the
+  ! main branch of optool-additional-refind-data on GitHub.  Set the
+  ! variable to "none" to turn downloading off.
+  !
+  ! We use curl for this, and a shell to run it.  The download goes to
+  ! a temporary file first, so that an interrupted download, or two
+  ! optool processes that get the same file, do not leave a broken file.
+  !
+  use Defs
+  use IOunits
+  implicit none
+  character*(*)  :: relpath,dest
+  logical        :: ok
+  character*500  :: base
+  character*1500 :: url
+  character*4000 :: cmd
+  character*3    :: hex
+  integer        :: i,l,stat,cstat
+
+  ok = .false.
+  call getenv('OPTOOL_DATA_URL',base)
+  if (base .eq. ' ') base = 'https://raw.githubusercontent.com/cdominik/optool-additional-refind-data/main'
+  if (base .eq. 'none') return
+  l = len_trim(base)
+  do while ((l .gt. 1) .and. (base(l:l) .eq. '/'))
+     base(l:l) = ' '; l = l-1
+  enddo
+  ! These go into a shell command, in single quotes
+  if ((index(trim(base),"'") .ne. 0) .or. (index(trim(dest),"'") .ne. 0)) then
+     write(stde,'("WARNING: No download, there is a quote character in ",A," or ",A)') trim(base),trim(dest)
+     return
+  endif
+  if (base(1:1) .eq. '-') return
+
+  ! The URL, with special characters in the path encoded
+  url = trim(base) // '/'
+  l   = len_trim(url)
+  do i=1,len_trim(relpath)
+     if (l+3 .gt. len(url)) return
+     if (verify(relpath(i:i),'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ' &
+          // '0123456789-_./') .eq. 0) then
+        url(l+1:l+1) = relpath(i:i); l = l+1
+     else
+        write(hex,'("%",Z2.2)') iachar(relpath(i:i))
+        url(l+1:l+3) = hex; l = l+3
+     endif
+  enddo
+
+  i = index(trim(dest),'/',back=.true.)
+  if (i .le. 1) return
+  if (.not. quiet) write(stde,'("Downloading ",A)') trim(url)
+  cmd = "t='" // trim(dest) // "'.part.$$; mkdir -p '" // dest(1:i-1) // "' && " &
+       // "curl -fsSL --connect-timeout 10 --max-time 300 -o ""$t"" '" // trim(url) // "' && " &
+       // "mv ""$t"" '" // trim(dest) // "' || { rm -f ""$t""; exit 1; }"
+  stat = 1; cstat = 1
+  call execute_command_line(trim(cmd),exitstat=stat,cmdstat=cstat)
+  inquire (file=trim(dest),exist=ok)
+  ! DEST may be an older copy, so look at how the command went as well
+  ok = ok .and. (stat .eq. 0) .and. (cstat .eq. 0)
+  if ((.not. ok) .and. (.not. quiet)) then
+     write(stde,'("WARNING: Download failed.  Set OPTOOL_DATA_URL=none to turn downloading off.")')
+  endif
+end subroutine download_external_data
+
+function lowercase_string(string)
+  ! Return STRING with the letters A-Z converted to lower case
+  implicit none
+  character*(*) :: string
+  character*500 :: lowercase_string
+  integer i,c
+  lowercase_string = string
+  do i=1,len_trim(lowercase_string)
+     c = iachar(lowercase_string(i:i))
+     if ((c .ge. 65) .and. (c .le. 90)) lowercase_string(i:i) = achar(c+32)
+  enddo
+end function lowercase_string
 
 subroutine make_directory(dir)
   !

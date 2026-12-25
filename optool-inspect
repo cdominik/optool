@@ -1,0 +1,594 @@
+#!/usr/bin/env python3
+"""Make a one-page overview plot for a material that optool can use.
+
+Usage:   optool-inspect MATERIAL [-ref MATERIAL] [-o FILE] [-dhs]
+                        [-nlam N] [-noshow]
+
+MATERIAL is anything that optool accepts as a material: the key of a
+built-in material (pyr-mg70), the key of a file in the repository
+optool-additional-refind-data (posch2007-calcite-T300K), or the path
+to an lnk file.
+
+The page has six panels:
+
+  1. The refractive index n and k.
+  2. The absorption opacity for single grain sizes from 0.01 micron
+     to 1 mm.
+  3. The scattering opacity for the same sizes.
+  4. The opacities for a size distribution like in the interstellar
+     medium, 0.005 to 0.25 micron with a powerlaw index of 3.5.
+  5. The opacities for a size distribution like in a disk, 0.05 micron
+     to 1 mm with a powerlaw index of 3.5.
+  6. A few facts and numbers about the material.
+
+Where optool had to extrapolate n and k beyond the wavelength range of
+the data, the background of the panels is gray.  For a built-in
+material, this needs the directory lnk_data of the optool source next
+to the program optool.
+
+In panels 1, 4 and 5, gray lines show a second material for comparison,
+and the table of numbers gives the ratio to it.  The comparison
+material follows from the class of the material, as given in the
+header of the lnk file: pyr-mg70 for silicates, c-z for carbon, and
+h2o-w for ices.  Without a class, and for all other classes, it is
+pyr-mg70.  -ref names another one, and -ref none turns the comparison
+off.
+
+The grains are compact spheres (Mie theory).  With -dhs, the default
+method of optool is used instead, a distribution of hollow spheres
+with fmax=0.8.  For crystalline materials, this is the better choice.
+
+To make the plot quickly, the opacities are computed for only 200
+wavelengths, and with -dhs, which is much slower, for 100.  The
+wavelengths are chosen for each material, with more points where n and
+k change quickly.  Use -nlam to get a higher resolution, for example
+-nlam 800.  With -dhs, this can take several minutes.  n and k are
+always shown with at least 800 wavelengths.
+
+The plot is written to the file inspect-MATERIAL.pdf in the current
+directory, or to the file named with -o.  The extension of that file
+name selects the format, for example .png.  The file is then opened
+with the viewer of the system.  With -noshow, it is only written.
+
+This program needs the Python modules numpy and matplotlib, and the
+program optool, either in the directory of this script or on the
+execution path.
+"""
+
+import argparse
+import glob
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+def open_file(path):
+    """Open PATH with the viewer of the system.  Do nothing if there is none."""
+    if sys.platform == "darwin":
+        cmd = ["open", path]
+    elif os.name == "nt":
+        cmd = ["cmd", "/c", "start", "", path]
+    else:
+        cmd = ["xdg-open", path]
+    if not shutil.which(cmd[0]):
+        return
+    try:
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
+def need_modules():
+    """Stop with advice when numpy or matplotlib cannot be used."""
+    missing = []
+    for name, attribute in (("numpy", "array"), ("matplotlib", "rcParams")):
+        try:
+            module = __import__(name)
+            # A leftover directory of a removed installation can be
+            # imported, but it has nothing in it.
+            if not hasattr(module, attribute):
+                raise ImportError(name)
+        except ImportError:
+            missing.append(name)
+    if missing:
+        sys.exit("optool-inspect: this program needs the Python module%s %s,\n"
+                 "which %s not installed for this Python:\n  %s\n"
+                 "Install with, for example,\n"
+                 "  %s -m pip install numpy matplotlib\n"
+                 "or with the package manager that installed this Python\n"
+                 "(Homebrew: brew install numpy python-matplotlib)."
+                 % ("s" if len(missing) > 1 else "", " and ".join(missing),
+                    "are" if len(missing) > 1 else "is", sys.executable,
+                    sys.executable))
+
+
+try:
+    import numpy as np
+except ImportError:
+    np = None          # reported by need_modules(), after -h and -man
+
+# ----------------------------------------------------------------------
+# What we compute
+# ----------------------------------------------------------------------
+LMIN, LMAX = 0.05, 1e4              # wavelength grid in micron
+NLAM, NLAMDHS = 200, 100            # wavelengths for the opacities, Mie and DHS
+NLAMNK     = 800                    # wavelengths for n and k, these are cheap
+FEATURES   = 0.6                    # part of the wavelengths that go to features
+NRUNS      = 4                      # how many optool runs at the same time
+SIZES      = [0.01, 0.1, 1., 10., 100., 1000.]   # single sizes in micron
+SPREAD     = 1.25                   # each single size is a/SPREAD ... a*SPREAD
+ISM        = (0.005, 0.25, 3.5)     # amin, amax, powerlaw index
+DISK       = (0.05, 1000., 3.5)
+MIETERMS   = 2e6                    # optool can do 1e7 terms in the Mie series,
+DHSTERMS   = 1e5                    # and 3e5 for DHS.  Stay well below that.
+REFERENCE  = "pyr-mg70"             # comparison material, if the class has none
+CLASS_REFERENCE = {                 # comparison material for a class of materials
+    "silicates": "pyr-mg70", "phyllosilicates": "pyr-mg70",
+    "carbon": "c-z", "carbides": "c-z",
+    "ices": "h2o-w",
+}
+
+LTABLE     = [(0.55, "0.55 micron"), (10., "10 micron"), (100., "100 micron"),
+              (870., "870 micron"), (1300., "1.3 mm"), (3000., "3 mm")]
+LBETA      = (1000., 3000.)         # wavelengths for the slope beta
+
+# ----------------------------------------------------------------------
+# Colors
+# ----------------------------------------------------------------------
+C_ABS, C_SCA, C_EXT = "#257de0", "#f47230", "#00b894"
+C_N, C_K   = "#257de0", "#f47230"
+C_SIZES    = ["#84b9f3", "#519ced", "#257de0", "#1b64be", "#0f4a96", "#0e3d7e"]
+C_REF      = "#9c9c9c"
+C_TEXT     = "#191919"
+C_TEXT2    = "#666666"
+C_GRID     = "#e4e4e4"
+C_EXTRAPOL = "#efefef"
+
+
+def main():
+    args = arguments()
+    optool = find_optool()
+    method = [] if args.dhs else ["-mie"]
+    nlam = args.nlam or (NLAMDHS if args.dhs else NLAM)
+    lrange = [str(LMIN), str(LMAX)]
+    part = 1.           # the part of the wavelength range that we compute
+
+    def run(material, size, what=None, grid=None):
+        """Run optool for MATERIAL, return the table it prints."""
+        cmd = [optool, material, "1", "-q"] + method + ["-l"]
+        cmd += [grid] if grid else lrange + [str(points(max(nlam, NLAMNK)))]
+        cmd += ["-a"] + [str(x) for x in size] + ["-print"]
+        if what:
+            cmd.append(what)
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        rows = [line.split() for line in p.stdout.splitlines()]
+        try:
+            [[number(x) for x in row] for row in rows]
+        except ValueError:
+            rows = []       # not a table: optool stopped with a message
+        if not rows:
+            talk = [l for l in p.stdout.splitlines() if re.search(r"[A-DF-Za-df-z]{2}", l)]
+            sys.exit("optool-inspect: optool could not compute %s\n%s"
+                     % (material, "\n".join(talk[:6] + [p.stderr.strip()])))
+        return rows
+
+    def points(nl):
+        return max(50, int(nl*part))
+
+    def table(material, size, grid):
+        return np.array([[number(x) for x in row]
+                         for row in run(material, size, grid=grid)]).T
+
+    def refindex(material):
+        rows = run(material, (1.,), "lnk")
+        rho = number(rows[0][1])
+        return np.array([[number(x) for x in row] for row in rows[1:]]).T, rho
+
+    mat = args.material
+    say = (lambda s: None) if args.quiet else (lambda s: print(s, file=sys.stderr))
+
+    say("Refractive index of %s" % mat)
+    (lam, n, k), rho = refindex(mat)
+    # The Mie code needs about |m|x terms, x = 2 pi a/lambda, and has a limit
+    amax = max(SIZES[-1]*SPREAD, DISK[1])
+    with np.errstate(invalid="ignore", over="ignore"):
+        finite = (np.isfinite(n) & np.isfinite(k)
+                  & (np.hypot(n, k)*2.*np.pi*amax/lam < (DHSTERMS if args.dhs else MIETERMS)))
+    limited = not finite.all()
+    if limited:
+        # The extrapolation by optool went out of bounds.  Compute
+        # only where n and k are numbers.
+        if not finite.any():
+            sys.exit("optool-inspect: n and k of %s are out of bounds" % mat)
+        ok = np.flatnonzero(finite)
+        lo, hi = lam[ok[0]], lam[ok[-1]]
+        if not finite[ok[0]:ok[-1]+1].all():
+            sys.exit("optool-inspect: n and k of %s are out of bounds" % mat)
+        say("The extrapolation of n and k fails outside %.4g to %.4g micron" % (lo, hi))
+        lrange = ["%.6g" % (lo*1.0001), "%.6g" % (hi*0.9999)]
+        part = np.log(hi/lo)/np.log(LMAX/LMIN)
+        (lam, n, k), rho = refindex(mat)
+    # optool has the file now, also if it had to download it first
+    source = find_source(mat, optool)
+
+    ref, why = args.ref, ""
+    if not ref:
+        cls = source["fields"].get("class", "") if source else ""
+        ref = CLASS_REFERENCE.get(cls.lower(), REFERENCE)
+        why = ("the default for the class %s" % cls if cls.lower() in CLASS_REFERENCE
+               else "the default")
+    if ref.lower() in ("none", mat.lower()):
+        ref = None
+    if ref:
+        say("Comparison material %s" % ref)
+        (rlam, rn, rk), rrho = refindex(ref)
+        if np.array_equal(rn, n) and np.array_equal(rk, k):
+            ref = None    # the same material under another name
+
+    # Run optool for all the opacities, the slowest ones first
+    say("Opacities for %d wavelengths" % points(nlam))
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(NRUNS) as pool:
+        grid = write_grid(os.path.join(tmp, "lam.dat"), lam, n, k, points(nlam))
+        disk = pool.submit(table, mat, DISK, grid)
+        if ref:
+            rgrid = write_grid(os.path.join(tmp, "rlam.dat"), rlam, rn, rk, points(nlam))
+            rdisk = pool.submit(table, ref, DISK, rgrid)
+            rism = pool.submit(table, ref, ISM, rgrid)
+        singles = [pool.submit(table, mat, (a/SPREAD, a*SPREAD), grid)
+                   for a in SIZES[::-1]][::-1]
+        ism = pool.submit(table, mat, ISM, grid)
+    ism, disk = ism.result(), disk.result()
+    singles = [t.result() for t in singles]
+    if ref:
+        rism, rdisk = rism.result(), rdisk.result()
+
+    # ------------------------------------------------------------------
+    # The plot
+    # ------------------------------------------------------------------
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    plt.rcParams.update({
+        "font.size": 8, "axes.titlesize": 9, "axes.titleweight": "bold",
+        "axes.titlelocation": "left",
+        "axes.edgecolor": C_TEXT2, "axes.labelcolor": C_TEXT,
+        "axes.linewidth": 0.6, "text.color": C_TEXT,
+        "xtick.color": C_TEXT2, "ytick.color": C_TEXT2,
+        "xtick.labelcolor": C_TEXT, "ytick.labelcolor": C_TEXT,
+        "grid.color": C_GRID, "grid.linewidth": 0.5,
+        "legend.frameon": False, "legend.fontsize": 7,
+        "lines.linewidth": 1.4, "pdf.fonttype": 42,
+    })
+    fig, axes = plt.subplots(2, 3, figsize=(11.69, 8.27), layout="constrained")
+    fig.suptitle("%s      %s" % (mat, "DHS, fmax=0.8" if args.dhs else "compact spheres (Mie)"),
+                 x=0.01, ha="left", fontsize=12, fontweight="bold")
+    (ax_nk, ax_abs, ax_sca), (ax_ism, ax_disk, ax_txt) = axes
+
+    def setup(ax, title, ylabel):
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlim(LMIN, LMAX)
+        ax.set_xlabel(r"$\lambda$ [$\mu$m]")
+        ax.set_ylabel(ylabel)
+        ax.set_title(title)
+        ax.grid(True, which="major")
+        ax.set_axisbelow(True)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+
+    def limit(ax, arrays, decades):
+        """Do not let very small values stretch the y axis."""
+        top = max(np.nanmax(y) for y in arrays)
+        low = min(np.nanmin(y[y > 0]) for y in arrays if np.any(y > 0))
+        ax.set_ylim(max(low, top/10.**decades)/1.5, top*2.)
+
+    def shade(ax):
+        """Gray background where n and k are extrapolated."""
+        if source and source["lmin"] is not None:
+            for lo, hi in ((LMIN, source["lmin"]), (source["lmax"], LMAX)):
+                if hi > lo*1.0001:
+                    ax.axvspan(lo, hi, color=C_EXTRAPOL, lw=0, zorder=0)
+
+    # Panel 1: n and k
+    setup(ax_nk, "Refractive index", "n, k")
+    shade(ax_nk)
+    if ref:
+        ax_nk.plot(rlam, rn, color=C_REF, lw=0.9, label="%s, n" % ref)
+        ax_nk.plot(rlam, rk, color=C_REF, lw=0.9, ls="--", label="%s, k" % ref)
+    ax_nk.plot(lam, n, color=C_N, label="n")
+    ax_nk.plot(lam, k, color=C_K, label="k")
+    limit(ax_nk, [n, k], 6)
+    ax_nk.legend(loc="best", ncols=2)
+
+    # Panels 2 and 3: single sizes
+    setup(ax_abs, "Absorption, single sizes", r"$\kappa_{\rm abs}$ [cm$^2$/g]")
+    setup(ax_sca, "Scattering, single sizes", r"$\kappa_{\rm sca}$ [cm$^2$/g]")
+    for a, t, c in zip(SIZES, singles, C_SIZES):
+        label = ("%g mm" % (a/1000.)) if a >= 1000. else (r"%g $\mu$m" % a)
+        ax_abs.plot(t[0], t[1], color=c, label=label)
+        ax_sca.plot(t[0], t[2], color=c, label=label)
+    limit(ax_abs, [t[1] for t in singles], 8)
+    limit(ax_sca, [t[2] for t in singles], 8)
+    shade(ax_abs)
+    shade(ax_sca)
+    ax_abs.legend(loc="best", ncols=2, title="grain radius", title_fontsize=7)
+
+    # Panels 4 and 5: size distributions
+    for ax, t, rt, dist, name in ((ax_ism, ism, rism if ref else None, ISM, "ISM"),
+                                  (ax_disk, disk, rdisk if ref else None, DISK, "Disk")):
+        amax = ("%g mm" % (dist[1]/1000.)) if dist[1] >= 1000. else (r"%g $\mu$m" % dist[1])
+        setup(ax, r"%s size distribution, %g $\mu$m to %s" % (name, dist[0], amax),
+              r"$\kappa$ [cm$^2$/g]")
+        if rt is not None:
+            ax.plot(rt[0], rt[1], color=C_REF, lw=0.9, label="%s, abs" % ref)
+            ax.plot(rt[0], rt[2], color=C_REF, lw=0.9, ls="--", label="%s, sca" % ref)
+        ax.plot(t[0], t[3], color=C_EXT, lw=2.4, label="extinction")
+        ax.plot(t[0], t[1], color=C_ABS, label="absorption")
+        ax.plot(t[0], t[2], color=C_SCA, label="scattering")
+        limit(ax, [t[1], t[2], t[3]], 8)
+        shade(ax)
+        ax.legend(loc="best")
+
+    # Panel 6: facts and numbers
+    ax_txt.axis("off")
+    lines = facts(mat, source, rho, ism, disk, args,
+                  (ref, why, rism, rdisk) if ref else None,
+                  (lam[0], lam[-1]) if limited else None)
+    ax_txt.text(0.0, 1.07, "\n".join(lines), va="top", ha="left",
+                family="monospace", fontsize=7, linespacing=1.3,
+                transform=ax_txt.transAxes)
+
+    out = args.output or "inspect-%s.pdf" % re.sub(r"[^-+_.A-Za-z0-9]", "_",
+                                                   os.path.basename(mat))
+    fig.savefig(out, dpi=150)
+    say("Plot written to %s" % out)
+    if not args.noshow:
+        open_file(out)
+
+
+# ----------------------------------------------------------------------
+def arguments():
+    p = argparse.ArgumentParser(
+        prog="optool-inspect", usage="%(prog)s MATERIAL [-ref MATERIAL] [-o FILE] [-dhs] [-nlam N] [-noshow]",
+        description="Make a one-page overview plot for a material that optool can use.",
+        epilog="Run with -man for the full description.")
+    p.add_argument("material", nargs="?", help="material key or lnk file")
+    p.add_argument("-ref", metavar="MATERIAL",
+                   help="material shown for comparison, or none "
+                        "(default: by class of the material)")
+    p.add_argument("-o", dest="output", metavar="FILE", help="write the plot to FILE")
+    p.add_argument("-dhs", action="store_true", help="use DHS with fmax=0.8 instead of Mie")
+    p.add_argument("-noshow", action="store_true", help="write the file, do not open it")
+    p.add_argument("-nlam", type=int, metavar="N",
+                   help="number of wavelengths for the opacities "
+                        "(default: %d, with -dhs %d)" % (NLAM, NLAMDHS))
+    p.add_argument("-q", dest="quiet", action="store_true", help="no progress messages")
+    p.add_argument("-man", action="store_true", help="show the full description")
+    args = p.parse_args()
+    if args.man:
+        print(__doc__)
+        sys.exit(0)
+    need_modules()
+    if not args.material:
+        p.error("no material given")
+    return args
+
+
+def number(s):
+    """Convert a number written by Fortran.  With an exponent of three
+    digits, Fortran leaves out the E:  5.28776-100"""
+    try:
+        return float(s)
+    except ValueError:
+        return float(re.sub(r"(?<=[0-9.])([-+][0-9]+)$", r"E\1", s))
+
+
+def find_optool():
+    """The optool next to this script, or else the one on the path."""
+    here = os.path.join(os.path.dirname(os.path.realpath(__file__)), "optool")
+    if os.path.isfile(here) and os.access(here, os.X_OK):
+        return here
+    found = shutil.which("optool")
+    if not found:
+        sys.exit("optool-inspect: cannot find the program optool")
+    return found
+
+
+def find_source(material, optool):
+    """Find the lnk file that MATERIAL stands for, and read its header
+    and wavelength range.  Return None if there is no such file here."""
+    path = None
+    if os.path.isfile(material):
+        path = material
+    else:
+        # A key for a file in optool-additional-refind-data
+        datadir = os.environ.get("OPTOOL_DATA") or os.path.expanduser("~/.optool")
+        try:
+            with open(os.path.join(datadir, "lnk_index.txt")) as f:
+                for line in f:
+                    w = line.split()
+                    if len(w) >= 2 and w[0][0] != "#" and w[0].lower() == material.lower():
+                        path = os.path.join(datadir, w[1])
+        except OSError:
+            pass
+        if not path:
+            # A built-in material.  The files are in the source directory.
+            lnkdir = os.path.join(os.path.dirname(os.path.realpath(optool)), "lnk_data")
+            key = material
+            try:
+                with open(os.path.join(lnkdir, "lnk-help.txt")) as f:
+                    alias = dict(re.findall(r"(\S+)\s+->\s+(\S+)", f.read()))
+                key = alias.get(material, material)
+            except OSError:
+                pass
+            found = glob.glob(os.path.join(lnkdir, glob.escape(key) + "-[A-Z]*.lnk"))
+            if len(found) == 1:
+                path = found[0]
+    if not path or not os.path.isfile(path):
+        return None
+
+    comments, lam = [], []
+    with open(path, errors="replace") as f:
+        for line in f:
+            s = line.strip()
+            if not s:
+                continue
+            if s[0] in "#!*":
+                if not lam:
+                    comments.append(s.lstrip("#!* ").rstrip())
+                continue
+            try:
+                numbers = [float(x) for x in s.replace(",", " ").split()]
+            except ValueError:
+                continue
+            if len(numbers) >= 3:
+                lam.append(numbers[0])
+    fields = {}
+    for c in comments:
+        m = re.match(r"([A-Za-z][-A-Za-z ]*?):\s+(.*)", c)
+        if m:
+            fields.setdefault(m.group(1).lower(), m.group(2))
+    return {"path": path, "comments": [c for c in comments if c], "fields": fields,
+            "lmin": min(lam) if lam else None, "lmax": max(lam) if lam else None,
+            "nlam": len(lam)}
+
+
+def write_grid(path, lam, n, k, nl):
+    """Write a file with about NL wavelengths for the option -l of optool.
+    A part of them is spread evenly in log(lambda).  The others follow
+    the changes of n and of the absorption of small grains.  The
+    wavelengths for the table of numbers are always included."""
+    x = np.log(lam)
+    m2 = (n + 1j*k)**2
+    absorption = np.maximum(((m2 - 1.)/(m2 + 2.)).imag, 1e-8)/lam
+    change = np.abs(np.diff(np.log(absorption))) + np.abs(np.diff(np.log(n)))
+    weight = np.diff(x)/(x[-1] - x[0])
+    if np.isfinite(change).all() and change.sum() > 0:
+        weight = (1. - FEATURES)*weight + FEATURES*change/change.sum()
+    special = [l for l in [l0 for l0, _ in LTABLE] + list(LBETA) if lam[0] < l < lam[-1]]
+    pos = np.append(0., np.cumsum(weight))
+    grid = np.exp(np.interp(np.linspace(0., pos[-1], nl - len(set(special))), pos, x))
+    grid[0], grid[-1] = lam[0], lam[-1]
+    grid = np.unique(["%.7e" % l for l in np.append(grid, special)]).astype(float)
+    grid.sort()
+    with open(path, "w") as f:
+        f.write("%d\n" % len(grid) + "".join("%.7e\n" % l for l in grid))
+    return path
+
+
+def at(lam, y, l0):
+    """The value of y at wavelength l0, interpolated in log-log.
+    Not a number if l0 is outside of the grid."""
+    if not lam[0]*0.999 <= l0 <= lam[-1]*1.001:
+        return float("nan")
+    with np.errstate(divide="ignore"):
+        return float(np.exp(np.interp(np.log(l0), np.log(lam), np.log(y))))
+
+
+def fmt(form, x):
+    """Format a number, with a dash if there is none."""
+    return form % x if np.isfinite(x) else "-"
+
+
+def ratio(x, y):
+    """The ratio x/y in at most 5 characters."""
+    r = x/y if y > 0 else float("nan")
+    if not np.isfinite(r):
+        return "-"
+    if 99.5 <= r < 99999.5:
+        return "%.0f" % r
+    if 0.0095 <= r < 99.5:
+        return "%.2g" % r
+    return "%.0e" % r
+
+
+def facts(mat, source, rho, ism, disk, args, ref=None, limited=None):
+    """The lines of text for the last panel.  REF is None, or the name
+    of the comparison material, why it was chosen, and its two tables.
+    LIMITED is None, or the wavelength range that could be computed."""
+    def wrap(label, text, width=52):
+        out, line = [], "%-11s" % label
+        for word in text.split():
+            if len(line) + len(word) + 1 > width and len(line) > 11:
+                out.append(line)
+                line = " " * 11
+            line += " " + word
+        out.append(line)
+        return out
+
+    def wavelength(l):
+        return "%.4g mm" % (l/1000.) if l >= 1000. else "%.4g micron" % l
+
+    lines = wrap("Material", mat)
+    if source:
+        f = source["fields"]
+        if "name" in f:
+            lines += wrap("Name", f["name"])
+        for key in ("formula", "state", "class", "temperature"):
+            if key in f:
+                lines += wrap(key.capitalize(), f[key])
+        reference = f.get("reference")
+        if not reference:
+            # No field for it: by convention, the second line of the file
+            lead = [c for c in source["comments"][:3] if ":" not in c[:14]]
+            reference = lead[1] if len(lead) > 1 else (lead[0] if lead else None)
+        if reference:
+            lines += wrap("Reference", reference)
+        lines += wrap("File", os.path.basename(source["path"]))
+    lines += wrap("Density", "%.3g g/cm^3" % rho)
+    if source and source["lmin"] is not None:
+        lines += wrap("Data", "%s to %s, %d points" % (wavelength(source["lmin"]),
+                                                       wavelength(source["lmax"]),
+                                                       source["nlam"]))
+        lines += wrap("", "extrapolated outside (gray background)")
+    else:
+        lines += wrap("Data", "range not known here, extrapolation not marked")
+    if limited:
+        lines += wrap("", "The extrapolation fails, computed only from %s to %s"
+                      % (wavelength(limited[0]), wavelength(limited[1])))
+    lines.append("")
+    # The numbers, for the two distributions.  With a comparison
+    # material, each number is followed by a column for that material.
+    def beta(t):
+        l1, l2 = LBETA
+        return -np.log(at(t[0], t[1], l2)/at(t[0], t[1], l1))/np.log(l2/l1)
+
+    def albedo(t):
+        return at(t[0], t[2], 0.55)/at(t[0], t[3], 0.55)
+
+    both = (ism, disk)
+    refs = ref[2:] if ref else (None, None)
+    row = "  %-16s" + " %10s %5s" * 2
+    lines.append(("%-18s" + " %10s %5s" * 2)
+                 % ("kappa_abs [cm^2/g]", "ISM", "ratio" if ref else "",
+                    "Disk", "ratio" if ref else ""))
+    for l0, name in LTABLE:
+        cells = []
+        for t, r in zip(both, refs):
+            x = at(t[0], t[1], l0)
+            cells += [fmt("%.3g", x), ratio(x, at(r[0], r[1], l0)) if ref else ""]
+        lines.append(row % ((name,) + tuple(cells)))
+    if ref:
+        lines.append(("%-18s" + " %10s %5s" * 2) % ("", "ISM", "comp.", "Disk", "comp."))
+    for name, f in (("beta, 1 to 3 mm", beta), ("albedo, 0.55 mic", albedo)):
+        cells = []
+        for t, r in zip(both, refs):
+            cells += [fmt("%.2f", f(t)), fmt("%.2f", f(r)) if ref else ""]
+        lines.append(row % ((name,) + tuple(cells)))
+    if ref:
+        lines += wrap("Comparison", "%s%s" % (ref[0], " (%s)" % ref[1] if ref[1] else ""))
+        lines += wrap("", "ratio: opacity relative to it, comp.: its value")
+    lines.append("")
+    lines += wrap("Grains", "DHS with fmax=0.8" if args.dhs else "compact spheres, Mie theory")
+    lines += wrap("Sizes", "A single size a stands for a/%g to %g a.  The "
+                           "distributions are powerlaws with index %g."
+                           % (SPREAD, SPREAD, ISM[2]))
+    return lines
+
+
+if __name__ == "__main__":
+    main()

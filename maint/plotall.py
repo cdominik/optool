@@ -5,7 +5,6 @@ import math as m
 import re
 import os
 import subprocess
-from distutils.spawn import find_executable
 import random
 all_lnk_files = [
     'lnk_data/pyr-mg100-Dorschner1995.lnk',
@@ -22,6 +21,7 @@ all_lnk_files = [
     'lnk_data/ol-c-mg100-Suto2006.lnk',
     'lnk_data/ol-c-mg95-Fabian2001.lnk',
     'lnk_data/ol-c-mg00-Fabian2001.lnk',
+    'lnk_data/sil-cold-Demyk2022.lnk',
     'lnk_data/astrosil-Draine2003.lnk',
     'lnk_data/astrodust-Draine2021.lnk',
 
@@ -62,7 +62,7 @@ def plotallk():
     # Some example data to display
     x = np.linspace(0, 2 * np.pi, 400)
     y = np.sin(x ** 2)
-    nx = 6
+    nx = 7
     ny = 6
     fig = plt.figure(figsize=(10,9))
     gs = fig.add_gridspec(nx,ny, hspace=0, wspace=0)
@@ -94,7 +94,7 @@ def plotalln():
     # Some example data to display
     x = np.linspace(0, 2 * np.pi, 400)
     y = np.sin(x ** 2)
-    nx = 6
+    nx = 7
     ny = 6
     fig = plt.figure(figsize=(10,9))
     gs = fig.add_gridspec(nx,ny, hspace=0, wspace=0)
@@ -125,7 +125,7 @@ def extrapolateallk():
     # Some example data to display
     x = np.linspace(0, 2 * np.pi, 400)
     y = np.sin(x ** 2)
-    nx = 6
+    nx = 7
     ny = 6
     fig = plt.figure(figsize=(10,9))
     gs = fig.add_gridspec(nx,ny, hspace=0, wspace=0)
@@ -160,7 +160,7 @@ def extrapolatealln():
     # Some example data to display
     x = np.linspace(0, 2 * np.pi, 400)
     y = np.sin(x ** 2)
-    nx = 6
+    nx = 7
     ny = 6
     fig = plt.figure(figsize=(10,9))
     gs = fig.add_gridspec(nx,ny, hspace=0, wspace=0)

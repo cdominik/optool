@@ -1,6 +1,6 @@
 #+LaTeX: \textheight=650pt
 #+LaTeX: \centerline{\textbf{\Huge OpTool User Guide}}\vspace*{2mm}
-#+LaTeX: \centerline{by Carsten Dominik, Michiel Min, and Ryo Tazaki; December 2026, version 2.2}
+#+LaTeX: \centerline{by Carsten Dominik, Michiel Min, and Ryo Tazaki; December 2026, version 2.3}
 
 * Introduction
 
@@ -42,7 +42,7 @@ corresponding BibTeX entries are available in the file
 - *MMF model for aggregates:* [[https://ui.adsabs.harvard.edu/abs/2018ApJ...860...79T][Tazaki, R. & Tanaka, H. 2018, ApJ 860, 79]]
 - *T-matrix code for spheroids:* [[https://ui.adsabs.harvard.edu/abs/1998JQSRT..60..309M][Mishchenko, M. & Travis, L. 1998, JQSRT 60, 309]]
 - *DIANA standard opacities:* [[https://ui.adsabs.harvard.edu/abs/2016A%26A...586A.103W][Woitke, P. et al. 2016, A&A 586, A103]]
-- References to [[#builtin-materials][refractive index data]] used in your particular
+- References to [[#material-properties][*refractive index data*]] used in your particular
   application.
 
 ** Physical units used by optool
@@ -158,7 +158,6 @@ optool astrodust -a 0.005 0.25 -spheroid 1.4
 # DSHARP
 # astrosil 0.3291 h2o 0.2 tro 0.0743 org 0.3966 -p 0
 
-#+LATEX: \clearpage
 * Installation
 :PROPERTIES:
 :CUSTOM_ID: compilation
@@ -193,6 +192,14 @@ onto your binary path.
   information about option *=-OPT=*.
 + =-q= :: Reduce output to STDOUT to essential warnings and errors.
 + =-v= :: More verbose output to STDOUT.
++ =-update-data= :: Download the current list of keys for the
+                    additional refractive index data, redownload any
+                    changed datasets, see [[#external-keys][appendix C.5]].
++ =-update-data-force= :: Like =-update-data=, but redownload all files.
++ =-list-data [PATTERN]= :: List the keys for the additional refractive
+  index data, grouped by paper.  With *=PATTERN=*, show only the keys
+  that contain this string, for example =optool -list-data demyk=.  A
+  star marks the files that have already been downloaded.
 
 ** Grain composition
 :PROPERTIES:
@@ -264,20 +271,20 @@ DHS with f_max=0.8.
   default is 0.2. KF may be used to change the default prefactor.
 
 + =-mie= ::
-  Do a standard Mie calculation for perfect spheres.  This is short
-  for *-dhs 0*.
 
-+ =-cde= :: 
+  Do a standard Mie calculation for perfect spheres. This is short for
+  *-dhs 0*.
 
-  Compute CDE (continuous distribution of ellipsoids) Rayleigh limit
-  opacities.
++ =-cde= ::
+ Compute CDE (continuous distribution of ellipsoids) Rayleigh limit
+ opacities. 
 
 + =-spheroid B/A= ::
 
   Compute randomly oriented spheroids with axis ratio =B/A=, where A
   is the symmetry axis (>1: oblate, <1: prolate).  The ratio is a
   number like =1.5=, or a fraction like =3/2=.  The grain size is the
-  radius of the sphere with the same volume.  See [[#internals][appendix D]].
+  radius of a sphere with the same volume.  See [[#internals][appendix D]].
 
 ** Grain size distribution
 
@@ -376,6 +383,10 @@ extend the [[#output-files][output]].
 
 #+LaTeX: \newpage
 * Material properties
+:PROPERTIES:
+:CUSTOM_ID: material-properties
+:END:
+
 =optool= needs refractive index data to work.  For your convenience, a
 useful list of materials is compiled into =optool=. You can also find
 and use other data.
@@ -403,52 +414,58 @@ troilite \fbox{tro} (Birnstiel+ 2018).
 
 # #+LaTeX: \centerline{\textit{Table 1: Built-in materials}}
 #+ATTR_LATEX: :font \footnotesize\sffamily :align llllrrrlHH
-| *-c Key*   | *-c Key*    | *Material*              | *State*     |      \rho | \lambda_min | \lambda_max | *Reference*   | *Comment*    | *File*                      |
-| generic    | full key    |                         |             |    g/cm^3 |      \mu{}m |      \mu{}m |               |              |                             |
-|------------+-------------+-------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
-|            | pyr-mg100   | MgSiO_3                 | amorph      |      2.71 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  |              | [[file:lnk_data/pyr-mg100-Dorschner1995.lnk][pyr-mg100-Dorschner1995.lnk]] |
-|            | pyr-mg95    | Mg_{0.95}Fe_{0.05}SiO_3 | amorph      |      2.74 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  |              | [[file:lnk_data/pyr-mg95-Dorschner1995.lnk][pyr-mg95-Dorschner1995.lnk]]  |
-|            | pyr-mg80    | Mg_{0.8}Fe_{0.2}SiO_3   | amorph      |       2.9 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  | \rho interp. | [[file:lnk_data/pyr-mg80-Dorschner1995.lnk][pyr-mg80-Dorschner1995.lnk]]  |
-| \fbox{pyr} | pyr-mg70    | Mg_{0.7}Fe_{0.3}SiO_3   | amorph      |      3.01 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  |              | [[file:lnk_data/pyr-mg70-Dorschner1995.lnk][pyr-mg70-Dorschner1995.lnk]]  |
-|            | pyr-mg60    | Mg_{0.6}Fe_{0.4}SiO_3   | amorph      |       3.1 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  | \rho interp. | [[file:lnk_data/pyr-mg60-Dorschner1995.lnk][pyr-mg60-Dorschner1995.lnk]]  |
-|            | pyr-mg50    | Mg_{0.5}Fe_{0.5}SiO_3   | amorph      |       3.2 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  |              | [[file:lnk_data/pyr-mg50-Dorschner1995.lnk][pyr-mg50-Dorschner1995.lnk]]  |
-|            | pyr-mg40    | Mg_{0.4}Fe_{0.6}SiO_3   | amorph      |       3.3 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  | \rho interp. | [[file:lnk_data/pyr-mg40-Dorschner1995.lnk][pyr-mg40-Dorschner1995.lnk]]  |
-| ens        | pyr-c-mg96  | Mg_{0.96}Fe_{0.04}SiO3  | cryst[fn:4] |       2.8 |       *2.0* |        *99* | [[https://ui.adsabs.harvard.edu/abs/1998A%26A...339..904J][Jäger+98]]      |              | [[file:lnk_data/pyr-c-mg96-Jaeger1998.lnk][pyr-c-mg96-Jaeger1998.lnk]]   |
-|------------+-------------+-------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
-| ol         | ol-mg50     | MgFeSiO_4               | amorph      |      3.71 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  |              | [[file:lnk_data/ol-mg50-Dorschner1995.lnk][ol-mg50-Dorschner1995.lnk]]   |
-|            | ol-mg40     | Mg_{0.8}Fe_{1.2}SiO_4   | amorph      |      3.71 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  | \rho ?       | [[file:lnk_data/ol-mg40-Dorschner1995.lnk][ol-mg40-Dorschner1995.lnk]]   |
-| for        | ol-c-mg100  | Mg_{2}SiO_4             | cryst[fn:4] |      3.27 |       *5.0* |         200 | [[https://ui.adsabs.harvard.edu/abs/2006MNRAS.370.1599S][Suto+06]]       | switch out?  | [[file:lnk_data/ol-c-mg100-Suto2006.lnk][ol-c-mg100-Suto2006.lnk]]     |
-|            | ol-c-mg95   | Mg_{1.9}Fe_{0.1}SiO_4   | cryst[fn:4] |      3.33 |       *2.0* |        8190 | [[https://ui.adsabs.harvard.edu/abs/2001A%26A...378..228F][Fabian+01]]     | \rho ?       | [[file:lnk_data/ol-c-mg95-Fabian2001.lnk][ol-c-mg95-Fabian2001.lnk]]    |
-| fay        | ol-c-mg00   | Fe_{2}SiO_4             | cryst[fn:4] |      4.39 |       *3.0* |         250 | [[https://ui.adsabs.harvard.edu/abs/2001A%26A...378..228F][Fabian+01]]     |              | [[file:lnk_data/ol-c-mg00-Fabian2001.lnk][ol-c-mg00-Fabian2001.lnk]]    |
-|------------+-------------+-------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
-|            | astrosil    | MgFeSiO_4               | mixed       |       3.3 |        6e-5 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/2003ApJ...598.1017D][Draine+03]]     |              | [[file:lnk_data/astrosil-Draine2003.lnk][astrosil-Draine2003.lnk]]     |
-|            | astrodust   | ISM dust model[fn:14]   | mixed       |      2.74 |        1e-4 |         5e4 | [[https://ui.adsabs.harvard.edu/abs/2021ApJ...909...94D][Draine+21]]     | alone, -mie  | [[file:lnk_data/astrodust-Draine2021.lnk][astrodust-Draine2021.lnk]]    |
-|------------+-------------+-------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
-| \fbox{c}   | c-z         | C                       | amorph?     |       1.8 |        0.05 |         1e4 | [[https://ui.adsabs.harvard.edu/abs/1996MNRAS.282.1321Z][Zubko+96]]      |              | [[file:lnk_data/c-z-Zubko1996.lnk][c-z-Zubko1996.lnk]]           |
-|            | c-p         | C                       | amorph      |       1.8 |        0.11 |         800 | [[https://ui.adsabs.harvard.edu/abs/1993A%26A...279..577P][Preibisch+93]]  |              | [[file:lnk_data/c-p-Preibisch1993.lnk][c-p-Preibisch1993.lnk]]       |
-| gra        | c-gra       | C graphite              | cryst[fn:4] |     2.16? |       0.001 |        1000 | [[https://ui.adsabs.harvard.edu/abs/2003ApJ...598.1026D][Draine+03]]     |              | [[file:lnk_data/c-gra-Draine2003.lnk][c-gra-Draine2003.lnk]]        |
-| org        | c-org       | CHON organics           | amorph      |       1.4 |         0.1 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/1996A%26A...311..291H][Henning+96]]    |              | [[file:lnk_data/c-org-Henning1996.lnk][c-org-Henning1996.lnk]]       |
-|            | c-nano      | C nano-diamond          | cryst       |       2.3 |        0.02 |       *110* | [[https://ui.adsabs.harvard.edu/abs/2004A%26A...423..983M][Mutschke+04]]   |              | [[file:lnk_data/c-nano-Mutschke2004.lnk][c-nano-Mutschke2004.lnk]]     |
-|------------+-------------+-------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
-| iron       | fe-c        | Fe                      | metal       |      7.87 |         0.1 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/1996A%26A...311..291H][Henning+96]]    |              | [[file:lnk_data/fe-c-Henning1996.lnk][fe-c-Henning1996.lnk]]        |
-| \fbox{tro} | fes         | FeS                     | metal       |      4.83 |         0.1 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/1996A%26A...311..291H][Henning+96]]    |              | [[file:lnk_data/fes-Henning1996.lnk][fes-Henning1996.lnk]]         |
-|            | sic         | SiC                     | cryst       |      3.22 |       0.001 |        1000 | [[https://ui.adsabs.harvard.edu/abs/1993ApJ...402..441L][Laor93]]        |              | [[file:lnk_data/sic-Draine1993.lnk][sic-Draine1993.lnk]]          |
-|------------+-------------+-------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
-| qua        | sio2        | SiO_2                   | amorph      |      2.65 |      0.0006 |         500 | [[https://ui.adsabs.harvard.edu/abs/2007ApOpt..46.8118K][Kitamura+07]]   | \rho ?       | [[file:lnk_data/sio2-Kitamura2007.lnk][si02-Kitamura2007.lnk]]       |
-| cor        | cor-c       | Al_{2}O_3               | cryst       |       4.0 |         0.5 |        *40* | [[https://ui.adsabs.harvard.edu/abs/1995Icar..114..203K][Koike+95]]      |              | [[file:lnk_data/cor-c-Koike1995.lnk][cor-c-Koike1995.lnk]]         |
-|------------+-------------+-------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
-| \fbox{h2o} | h2o-w       | Water ice               | cryst       |      0.92 |        0.04 |         2e6 | [[https://ui.adsabs.harvard.edu/abs/2008JGRD..11314220W][Warren+08]]     |              | [[file:lnk_data/h2o-w-Warren2008.lnk][h2o-w-Warren2008.lnk]]        |
-|            | h2o-a       | Water ice               | amorph      |      0.92 |        0.04 |         2e6 | [[https://ui.adsabs.harvard.edu/abs/1993ApJS...86..713H][Hudgins+93]]    | +Warren      | [[file:lnk_data/h2o-a-Hudgins1993.lnk][h2o-a-Hudgins1993.lnk]]       |
-| co2        | co2-w       | CO_2 ice                | cryst       |       1.6 |        0.05 |         2e5 | [[https://ui.adsabs.harvard.edu/abs/1986ApOpt..25.2650W][Warren+86]]     | interpolated | [[file:lnk_data/co2-w-Warren1986.lnk][co2-w-Warren1986.lnk]]        |
-| nh3        | nh3-m       | NH_3 ice                | cryst       |      0.75 |        0.14 |         200 | [[https://ui.adsabs.harvard.edu/abs/1984ApOpt..23..541M][Martonchik+84]] | \rho?        | [[file:lnk_data/nh3-m-Martonchik1983.lnk][nh3-m-Martonchik1983.lnk]]    |
-| co         | co-a        | CO ice                  | amorph      |      0.81 |       *3.8* |       *5.8* | [[https://ui.adsabs.harvard.edu/abs/2006PCCP....8..279P][Palumbo+06]]    |              | [[file:lnk_data/co-a-Palumbo2006.lnk][co-a-Palumbo2006.lnk]]        |
-|            | co2-a / c   | CO_2 ice                | am / cr     |       1.2 |       *2.5* |        *20* | [[https://ui.adsabs.harvard.edu/abs/2020ApJ...901...52G][Gerakines+20]]  |              | [[file:lnk_data/co2-a-Gerakines2020.lnk][amorph]]/[[file:lnk_data/co2-c-Gerakines2020.lnk][cryst]]                |
-|            | ch4-a / c   | CH_4 ice                | am / cr     |      0.47 |       *2.0* |        *20* | [[https://ui.adsabs.harvard.edu/abs/2020ApJ...901...52G][Gerakines+20]]  |              | [[file:lnk_data/ch4-a-Gerakines2020.lnk][amorph]]/[[file:lnk_data/ch4-c-Gerakines2020.lnk][cryst]]                |
-|            | ch3oh-a / c | CH_{3}OH ice            | am / cr     | 0.78/1.02 |       *2.0* |        *24* | [[https://ui.adsabs.harvard.edu/abs/2020ApJ...901...52G][Gerakines+20]]  |              | [[file:lnk_data/ch3oh-a-Gerakines2020.lnk][amorph]]/[[file:lnk_data/ch3oh-c-Gerakines2020.lnk][cryst]]                |
+| *-c Key*   | *-c Key*    | *Material*               | *State*     |      \rho | \lambda_min | \lambda_max | *Reference*   | *Comment*    | *File*                      |
+| generic    | full key    |                          |             |    g/cm^3 |      \mu{}m |      \mu{}m |               |              |                             |
+|------------+-------------+--------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
+|            | pyr-mg100   | MgSiO_3                  | amorph      |      2.71 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  |              | [[file:lnk_data/pyr-mg100-Dorschner1995.lnk][pyr-mg100-Dorschner1995.lnk]] |
+|            | pyr-mg95    | Mg_{0.95}Fe_{0.05}SiO_3  | amorph      |      2.74 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  |              | [[file:lnk_data/pyr-mg95-Dorschner1995.lnk][pyr-mg95-Dorschner1995.lnk]]  |
+|            | pyr-mg80    | Mg_{0.8}Fe_{0.2}SiO_3    | amorph      |       2.9 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  | \rho interp. | [[file:lnk_data/pyr-mg80-Dorschner1995.lnk][pyr-mg80-Dorschner1995.lnk]]  |
+| \fbox{pyr} | pyr-mg70    | Mg_{0.7}Fe_{0.3}SiO_3    | amorph      |      3.01 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  |              | [[file:lnk_data/pyr-mg70-Dorschner1995.lnk][pyr-mg70-Dorschner1995.lnk]]  |
+|            | pyr-mg60    | Mg_{0.6}Fe_{0.4}SiO_3    | amorph      |       3.1 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  | \rho interp. | [[file:lnk_data/pyr-mg60-Dorschner1995.lnk][pyr-mg60-Dorschner1995.lnk]]  |
+|            | pyr-mg50    | Mg_{0.5}Fe_{0.5}SiO_3    | amorph      |       3.2 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  |              | [[file:lnk_data/pyr-mg50-Dorschner1995.lnk][pyr-mg50-Dorschner1995.lnk]]  |
+|            | pyr-mg40    | Mg_{0.4}Fe_{0.6}SiO_3    | amorph      |       3.3 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  | \rho interp. | [[file:lnk_data/pyr-mg40-Dorschner1995.lnk][pyr-mg40-Dorschner1995.lnk]]  |
+| ens        | pyr-c-mg96  | Mg_{0.96}Fe_{0.04}SiO3   | cryst[fn:4] |       2.8 |       *2.0* |        *99* | [[https://ui.adsabs.harvard.edu/abs/1998A%26A...339..904J][Jäger+98]]      |              | [[file:lnk_data/pyr-c-mg96-Jaeger1998.lnk][pyr-c-mg96-Jaeger1998.lnk]]   |
+|            | sil-cold    | Mg-silicate, 10 K[fn:15] | amorph      |       2.7 |       0.024 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/2022A%26A...666A.192D][Demyk+22]]      | X35+X50B     | [[file:lnk_data/sil-cold-Demyk2022.lnk][sil-cold-Demyk2022.lnk]]      |
+|------------+-------------+--------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
+| ol         | ol-mg50     | MgFeSiO_4                | amorph      |      3.71 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  |              | [[file:lnk_data/ol-mg50-Dorschner1995.lnk][ol-mg50-Dorschner1995.lnk]]   |
+|            | ol-mg40     | Mg_{0.8}Fe_{1.2}SiO_4    | amorph      |      3.71 |         0.2 |         500 | [[https://ui.adsabs.harvard.edu/abs/1995A%26A...300..503D][Dorschner+95]]  | \rho ?       | [[file:lnk_data/ol-mg40-Dorschner1995.lnk][ol-mg40-Dorschner1995.lnk]]   |
+| for        | ol-c-mg100  | Mg_{2}SiO_4              | cryst[fn:4] |      3.27 |       *5.0* |         200 | [[https://ui.adsabs.harvard.edu/abs/2006MNRAS.370.1599S][Suto+06]]       | switch out?  | [[file:lnk_data/ol-c-mg100-Suto2006.lnk][ol-c-mg100-Suto2006.lnk]]     |
+|            | ol-c-mg95   | Mg_{1.9}Fe_{0.1}SiO_4    | cryst[fn:4] |      3.33 |       *2.0* |        8190 | [[https://ui.adsabs.harvard.edu/abs/2001A%26A...378..228F][Fabian+01]]     | \rho ?       | [[file:lnk_data/ol-c-mg95-Fabian2001.lnk][ol-c-mg95-Fabian2001.lnk]]    |
+| fay        | ol-c-mg00   | Fe_{2}SiO_4              | cryst[fn:4] |      4.39 |       *3.0* |         250 | [[https://ui.adsabs.harvard.edu/abs/2001A%26A...378..228F][Fabian+01]]     |              | [[file:lnk_data/ol-c-mg00-Fabian2001.lnk][ol-c-mg00-Fabian2001.lnk]]    |
+|------------+-------------+--------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
+|            | astrosil    | MgFeSiO_4[fn:14]         | mixed       |       3.3 |        6e-5 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/2003ApJ...598.1017D][Draine+03]]     |              | [[file:lnk_data/astrosil-Draine2003.lnk][astrosil-Draine2003.lnk]]     |
+|            | astrodust   | ISM dust model[fn:14]    | mixed       |      2.74 |        1e-4 |         5e4 | [[https://ui.adsabs.harvard.edu/abs/2021ApJ...909...94D][Draine+21]]     | alone, -mie  | [[file:lnk_data/astrodust-Draine2021.lnk][astrodust-Draine2021.lnk]]    |
+|------------+-------------+--------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
+| \fbox{c}   | c-z         | C                        | amorph?     |       1.8 |        0.05 |         1e4 | [[https://ui.adsabs.harvard.edu/abs/1996MNRAS.282.1321Z][Zubko+96]]      |              | [[file:lnk_data/c-z-Zubko1996.lnk][c-z-Zubko1996.lnk]]           |
+|            | c-p         | C                        | amorph      |       1.8 |        0.11 |         800 | [[https://ui.adsabs.harvard.edu/abs/1993A%26A...279..577P][Preibisch+93]]  |              | [[file:lnk_data/c-p-Preibisch1993.lnk][c-p-Preibisch1993.lnk]]       |
+| gra        | c-gra       | C graphite               | cryst[fn:4] |     2.16? |       0.001 |        1000 | [[https://ui.adsabs.harvard.edu/abs/2003ApJ...598.1026D][Draine+03]]     |              | [[file:lnk_data/c-gra-Draine2003.lnk][c-gra-Draine2003.lnk]]        |
+| org        | c-org       | CHON organics            | amorph      |       1.4 |         0.1 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/1996A%26A...311..291H][Henning+96]]    |              | [[file:lnk_data/c-org-Henning1996.lnk][c-org-Henning1996.lnk]]       |
+|            | c-nano      | C nano-diamond           | cryst       |       2.3 |        0.02 |       *110* | [[https://ui.adsabs.harvard.edu/abs/2004A%26A...423..983M][Mutschke+04]]   |              | [[file:lnk_data/c-nano-Mutschke2004.lnk][c-nano-Mutschke2004.lnk]]     |
+|------------+-------------+--------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
+| iron       | fe-c        | Fe                       | metal       |      7.87 |         0.1 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/1996A%26A...311..291H][Henning+96]]    |              | [[file:lnk_data/fe-c-Henning1996.lnk][fe-c-Henning1996.lnk]]        |
+| \fbox{tro} | fes         | FeS                      | metal       |      4.83 |         0.1 |         1e5 | [[https://ui.adsabs.harvard.edu/abs/1996A%26A...311..291H][Henning+96]]    |              | [[file:lnk_data/fes-Henning1996.lnk][fes-Henning1996.lnk]]         |
+|            | sic         | SiC                      | cryst       |      3.22 |       0.001 |        1000 | [[https://ui.adsabs.harvard.edu/abs/1993ApJ...402..441L][Laor93]]        |              | [[file:lnk_data/sic-Draine1993.lnk][sic-Draine1993.lnk]]          |
+|------------+-------------+--------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
+| qua        | sio2        | SiO_2                    | amorph      |      2.65 |      0.0006 |         500 | [[https://ui.adsabs.harvard.edu/abs/2007ApOpt..46.8118K][Kitamura+07]]   | \rho ?       | [[file:lnk_data/sio2-Kitamura2007.lnk][si02-Kitamura2007.lnk]]       |
+| cor        | cor-c       | Al_{2}O_3                | cryst       |       4.0 |         0.5 |        *40* | [[https://ui.adsabs.harvard.edu/abs/1995Icar..114..203K][Koike+95]]      |              | [[file:lnk_data/cor-c-Koike1995.lnk][cor-c-Koike1995.lnk]]         |
+|------------+-------------+--------------------------+-------------+-----------+-------------+-------------+---------------+--------------+-----------------------------|
+| \fbox{h2o} | h2o-w       | Water ice                | cryst       |      0.92 |        0.04 |         2e6 | [[https://ui.adsabs.harvard.edu/abs/2008JGRD..11314220W][Warren+08]]     |              | [[file:lnk_data/h2o-w-Warren2008.lnk][h2o-w-Warren2008.lnk]]        |
+|            | h2o-a       | Water ice                | amorph      |      0.92 |        0.04 |         2e6 | [[https://ui.adsabs.harvard.edu/abs/1993ApJS...86..713H][Hudgins+93]]    | +Warren      | [[file:lnk_data/h2o-a-Hudgins1993.lnk][h2o-a-Hudgins1993.lnk]]       |
+| co2        | co2-w       | CO_2 ice                 | cryst       |       1.6 |        0.05 |         2e5 | [[https://ui.adsabs.harvard.edu/abs/1986ApOpt..25.2650W][Warren+86]]     | interpolated | [[file:lnk_data/co2-w-Warren1986.lnk][co2-w-Warren1986.lnk]]        |
+| nh3        | nh3-m       | NH_3 ice                 | cryst       |      0.75 |        0.14 |         200 | [[https://ui.adsabs.harvard.edu/abs/1984ApOpt..23..541M][Martonchik+84]] | \rho?        | [[file:lnk_data/nh3-m-Martonchik1983.lnk][nh3-m-Martonchik1983.lnk]]    |
+| co         | co-a        | CO ice                   | amorph      |      0.81 |       *3.8* |       *5.8* | [[https://ui.adsabs.harvard.edu/abs/2006PCCP....8..279P][Palumbo+06]]    |              | [[file:lnk_data/co-a-Palumbo2006.lnk][co-a-Palumbo2006.lnk]]        |
+|            | co2-a / c   | CO_2 ice                 | am / cr     |       1.2 |       *2.5* |        *20* | [[https://ui.adsabs.harvard.edu/abs/2020ApJ...901...52G][Gerakines+20]]  |              | [[file:lnk_data/co2-a-Gerakines2020.lnk][amorph]]/[[file:lnk_data/co2-c-Gerakines2020.lnk][cryst]]                |
+|            | ch4-a / c   | CH_4 ice                 | am / cr     |      0.47 |       *2.0* |        *20* | [[https://ui.adsabs.harvard.edu/abs/2020ApJ...901...52G][Gerakines+20]]  |              | [[file:lnk_data/ch4-a-Gerakines2020.lnk][amorph]]/[[file:lnk_data/ch4-c-Gerakines2020.lnk][cryst]]                |
+|            | ch3oh-a / c | CH_{3}OH ice             | am / cr     | 0.78/1.02 |       *2.0* |        *24* | [[https://ui.adsabs.harvard.edu/abs/2020ApJ...901...52G][Gerakines+20]]  |              | [[file:lnk_data/ch3oh-a-Gerakines2020.lnk][amorph]]/[[file:lnk_data/ch3oh-c-Gerakines2020.lnk][cryst]]                |
 
 [fn:4] See [[#crystalline_mixing][appendix C.1]] about the treatment of crystalline materials.
 
-[fn:14] Not a laboratory material, but a complete grain model. Use it alone and with =-spheroid 1.4= or =-mie=, see [[#astrodust][appendix C.2]].
+[fn:14] These are not laboratory materials, but constructed to fit
+observations. Astrodust needs to be used alone and with =-spheroid
+1.4=, see [[#astrodust][appendix C.2]].
+
+[fn:15] 70% X35 and 30% X50B, iron-free glasses measured at 10 K from
+5 to 1000 \mu{}m (Demyk+22); the silicate of THEMIS 2.0 (Ysard+24).
 
 ** External refractory index files (=lnk= files)
 :PROPERTIES:
@@ -467,7 +484,10 @@ following format[fn:5]:
   imaginary parts of the refractive index, $n$ and $k$.
 
 We provide additional data ready for use with =optool= in [[https://github.com/cdominik/optool-additional-refind-data][a separate
-repository]]. Other resources are the [[https://www.astro.uni-jena.de/Laboratory/Database/databases.html][Jena database]], [[http://eodg.atm.ox.ac.uk/ARIA/][ARIA]] and original
+repository]].  These files can also be used with a key instead of a
+path, like in =optool posch2007-calcite-T300K=.  =optool= then gets the
+file from the repository when it is needed.  [[#external-keys][Appendix C.5]] describes
+how this works and what data there is.  Other resources are the [[https://www.astro.uni-jena.de/Laboratory/Database/databases.html][Jena database]], [[http://eodg.atm.ox.ac.uk/ARIA/][ARIA]] and original
 papers in the literature. Don't forget to add the line with
 $n_\lambda$ and \rho!  If that is not possible, =optool= will count
 the lines and you can specify the density after the mass fraction,
@@ -485,6 +505,24 @@ index on the command line, like this: =optool 1.57:0.56:2.08 -l 0.74
 -s=. This example specifies the refractive index of $m=1.57+0.56i$ for
 a material with a density of 2.08g/cm^3, and the computation of the
 scattering matrix will be done at a wavelength of 0.74\mu{}m.
+
+** A quick look at a material
+:PROPERTIES:
+:CUSTOM_ID: inspect
+:END:
+
+The program =optool-inspect= makes a plot on a single page that shows
+what the properties of a material are and what it does:
+=optool-inspect posch2007-calcite-T300K= writes the file
+=inspect-posch2007-calcite-T300K.pdf= and opens it (not with
+=-noshow=).  The material can be anything
+that =optool= accepts, a built-in key, a key for the additional data,
+or the path to an =lnk= file.  The page shows the refractive index $n$
+and $k$, the absorption and the scattering opacity for single grain
+sizes from 0.01\mu{}m to 1mm, opacities for an ISM and a disk size
+distribution and some numbers.  Use =-nlam= to change the number of
+wavelengths, for example =-nlam 800= for a high resolution. See the
+documentation inside =optool-inspect= for more details.
 
 * Output files
 :PROPERTIES:
@@ -801,13 +839,6 @@ F_{34} \propto \mathrm{Im}\left(S_2 S_1^*\right) \quad .
 This is the convention that [[http://www.ita.uni-heidelberg.de/~dullemond/software/radmc-3d/][RADMC-3D]] expects in its input files.  Note
 that other books and codes define $F_{34}$ with the opposite sign.
 
-Up to version 1.10, =optool= wrote $F_{34}$ with the opposite sign
-for all methods except MMF.  In addition, the elements $F_{33}$,
-$F_{34}$, and $F_{44}$ computed with DHS were too small by a factor
-of 2.  Both problems are fixed in version 2.0.  If you have used these
-matrix elements, for example for circular polarization or for
-polarization in multiple scattering, you should redo the computation.
-
 ** Forward-scattering peak
 :PROPERTIES:
 :CUSTOM_ID: forward-scattering-peak
@@ -916,35 +947,19 @@ pmix = (px+py+pz)/3.
 :CUSTOM_ID: astrodust
 :END:
 
-The material =astrodust= is different from all the
-other built-in materials.  It is not a laboratory material, but a
-complete model for the grains in the diffuse ISM (Draine & Hensley
-2021, Hensley & Draine 2023).  Silicates, carbonaceous material,
-oxides and voids are already mixed in, and the dielectric function was
-solved for, so that oblate spheroids with an axis ratio of 1.4:1
-reproduce the observed opacity of the diffuse ISM.  The built-in
-dataset is the one used by the Astrodust+PAH model: porosity P=0.2, no
-metallic iron, density 2.74 g/cm^3 (the 20% vacuum is already part of
-the dielectric function).  It is taken from the [[https://doi.org/10.34770/9ypp-dv78][data release]] of Draine
-& Hensley (2021), which is distributed under the CC BY 4.0 license.
-This has consequences for how the material should be used in =optool=:
-- Use it with =-spheroid 1.4=, the shape it was derived for.  This
-  reproduces the cross sections tabulated by Draine & Hensley.  With
-  =-mie=, which is faster, the absorption opacity of 0.1\mu{}m grains
-  is still within about 6% at all wavelengths (the ratio is 0.94
-  beyond 30\mu{}m).  With the default DHS shape distribution
-  (f_max=0.8), the opacity is 10-20% too high between 1 and 8\mu{}m,
-  up to a factor 2.2 too high between 8 and 30\mu{}m, and a factor 2.6
-  too high beyond about 50\mu{}m.
-- Do not add porosity with =-p=.  Draine & Hensley derived a separate
-  dielectric function for each porosity, and applying =-p= is not
-  equivalent: their P=0 dataset with =-p 0.2= ends up as much as a
-  factor 1.7 above the P=0.2 dataset in the far-infrared.
-- Use it alone, do not mix it with other materials, and do not add a
-  mantle.  The same holds for =-mmf= and =-cde=, and for spheroids
-  with a different axis ratio.
-=optool= prints a warning in each of these cases, but will do the
-computation anyway.
+The material =astrodust= is different from all the other built-in
+materials.  It is not a laboratory material, but a model for the
+grains in the diffuse ISM (Draine & Hensley 2021, Hensley &
+Draine 2023), in which silicates, carbonaceous material, oxides and
+voids are already mixed in, and the dielectric function was fitted so
+that oblate spheroids with an axis ratio of 1.4:1 reproduce the
+observed opacity of the diffuse ISM.  The built-in dataset is the one
+used by the Astrodust+PAH model: porosity p=0.2, no metallic iron,
+density 2.74 g/cm^3 (the 20% vacuum is already part of the dielectric
+function). This has consequences for how the material should be used
+in =optool=: use it with =-spheroid 1.4=, the shape it was derived
+for. Do not specify a porosity, p=0.2 is built into the material. Use
+it alone, do not mix it with other materials, and do not add a mantle.
 
 ** How to ingest refractive index data for another material
 :PROPERTIES:
@@ -982,6 +997,70 @@ problematic only in the UV where electronic transitions kick in.
 #+ATTR_LATEX: :width 15.cm :options angle=0
 [[./maint/all_k.pdf]]
 
+** Keys for the additional refractive index data
+:PROPERTIES:
+:CUSTOM_ID: external-keys
+:END:
+
+The files in the [[https://github.com/cdominik/optool-additional-refind-data][GitHub repository with additional refractive index data]] can
+be used with a key instead of a path, just like the built-in
+materials (see also the section on [[#lnk-files][lnk files]]).  The key puts the paper
+first, followed by the material: =optool posch2007-calcite-T300K= uses
+the file =Posch2007-carbonates/Calcite-T300K-Posch2007.lnk=.  /If you
+use any of these files, you are required to cite the paper in which
+the data was published./
+
+- Where the files are :: =optool= looks for the files in the directory
+  =~/.optool=, or in the directory named by the environment variable
+  =OPTOOL_DATA=.
+- Download :: A file that is not there is downloaded from GitHub into
+  that directory, using the program =curl=, and so is the list of
+  keys when you use such a key for the first time.  The download
+  happens once for each file, and never for a name that does not look
+  like one of these keys.  Set the environment variable
+  =OPTOOL_DATA_URL= to =none= to turn downloading off, or to another
+  address to get the files from there.
+- Without network access :: Put a copy of the repository into that
+  directory: \\
+  =git clone https://github.com/cdominik/optool-additional-refind-data ~/.optool=
+- The list of keys :: All keys are in the file =lnk_index.txt= in the
+  repository, and the shell completion shows them once that file is
+  in the directory.  =optool -update-data= downloads the current list
+  into the directory.  Run it once to make the completion work, and
+  again when data has been added to the repository.  In a copy of the
+  repository made with =git=, use =git pull= instead.
+  =optool -list-data= prints the keys in the list, and
+  =optool -list-data demyk= only the ones that contain =demyk=.
+- Changed files :: A file that was downloaded is never changed by a
+  normal run of =optool=.  When a file in the repository is corrected,
+  =optool -update-data= gets it again: the list has a version for each
+  file, and the files in the directory whose version has changed are
+  replaced.  =optool= names each file it replaces, and keeps the old
+  one with =.old= added to its name.  =optool -update-data-force= does
+  this for all files in the directory, also for the ones whose version
+  has not changed.  Use it when a file was damaged or edited.
+
+The table shows what data there is.  Each row is one paper, with one
+key as an example and the values for which keys exist.  The
+repository grows independently of =optool=, so it may contain more
+than is listed here.  For each directory in the repository there is a
+=README= file with details about the data.
+
+#+ATTR_LATEX: :font \footnotesize :align l>{\raggedright}p{2.6cm}>{\raggedright}p{5.4cm}l
+| *Example key*                    | *Material*                           | *Keys exist for*                                                                                                                                                                                         | *Reference*  |
+|----------------------------------+--------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+--------------|
+| =curtis2005-h2o-T106K=           | Water ice                            | T = 106 to 176 K in steps of 10 K                                                                                                                                                                        | [[https://ui.adsabs.harvard.edu/abs/2005ApOpt..44.4102C][Curtis+05]]    |
+| =demyk2022-pyr-mg70-e30-T100K=   | Amorphous Mg and Mg-Fe silicates     | 12 samples: =sil-x35=, =sil-x40=, =pyr-mg100-x50a=, =pyr-mg100-x50b=, =pyr-mg90-e10=, =pyr-mg80-e20=, =pyr-mg70-e30=, =pyr-mg60-e40=, and the last four also with =r= at the end. T = 10, 100, 200, 300 K | [[https://ui.adsabs.harvard.edu/abs/2022A%26A...666A.192D][Demyk+22]]     |
+| =hudgins1993-h2o+ch4-20_1-T010K= | Ices and ice mixtures                | Pure ices =h2o=, =ch3oh=, =ch4=, =co2=, =ocs=, and 13 mixtures, written like =h2o+ch4-20_1= for H_{2}O:CH_4 = 20:1.  Several temperatures between 10 and 140 K, different for each ice                    | [[https://ui.adsabs.harvard.edu/abs/1993ApJS...86..713H][Hudgins+93]]   |
+| =jones2012-themis-e+0.10=        | Hydrogenated amorphous carbon        | 14 values of the band gap in eV, from =e-0.10= to =e+2.67=                                                                                                                                               | [[https://ui.adsabs.harvard.edu/abs/2012A%26A...540A...2J][Jones 12]]     |
+| =khare1984-tholins=              | Tholins                              |                                                                                                                                                                                                          | [[https://ui.adsabs.harvard.edu/abs/1984Icar...60..127K][Khare+84]]     |
+| =koike1990-serpentine=           | Phyllosilicates                      | =serpentine=, =montmorillonite=                                                                                                                                                                          | [[https://ui.adsabs.harvard.edu/abs/1990MNRAS.246..332K][Koike+90]]     |
+| =posch2003-brookite=             | TiO_2                                |                                                                                                                                                                                                          | [[https://ui.adsabs.harvard.edu/abs/2003ESASP.511..141P][Posch+03]]     |
+| =posch2007-calcite-T300K=        | Carbonates                           | =calcite=, =dolomite=. T = 10, 100, 200, 300 K.  With =-epara= or =-eperp= after the mineral for a single crystal axis, without it for the 1:2 mix of the two                                            | [[https://ui.adsabs.harvard.edu/abs/2007ApJ...668..993P][Posch+07]]     |
+| =querry1987-illite=              | Phyllosilicates                      | =illite=, =kaolinite=, =montmorillonite=                                                                                                                                                                 | Querry 87    |
+| =suto2006-for-c-T050K=           | Crystalline forsterite               | T = 50, 100, 150, 200, 295 K.  With =-b1u=, =-b2u= or =-b3u= at the end for a single crystal axis, without it for the 1:1:1 mix of the three                                                             | [[https://ui.adsabs.harvard.edu/abs/2006MNRAS.370.1599S][Suto+06]]      |
+| =zeidler2011-rutile=             | Titanium oxides                      | =anatase=, =rutile=, =perovskite=                                                                                                                                                                        | [[https://ui.adsabs.harvard.edu/abs/2011A%26A...526A..68Z][Zeidler+11]]   |
+
 #+LaTeX: \newpage
 * Internals
 :PROPERTIES:
@@ -996,7 +1075,10 @@ the code.
   requested for the computation. Extrapolation toward short
   wavelengths is done keeping the refractive indices constant.
   Extrapolation toward long wavelengths assumes that the last two
-  measured data points define a powerlaw. Interpolation in the
+  measured data points define a powerlaw.  If these two points give
+  an extreme slope, for example because the data is noisy at the end,
+  =optool= prints a warning with the slopes of $n$ and $k$: the
+  values far beyond the data may then be meaningless. Interpolation in the
   measured grid is done using double-logarithmic interpolation.
 
 - Mixing :: Once the refractive index for all involved materials is
@@ -1026,7 +1108,11 @@ the code.
   imaginary part of the refractive index is extremely small, numerical
   inaccuracies may lead to an unphysical result with
   $q_{\mathrm{sca}}>q_{\mathrm{ext}}$, implying a small negative $q_{\mathrm{abs}}$. =optool=
-  therefore enforces $q_{\mathrm{abs}}>q_{\mathrm{ext}}/10^4$.
+  therefore enforces $q_{\mathrm{abs}}>q_{\mathrm{ext}}/10^4$ for DHS and for
+  the T-matrix method, and prints a warning when it does.  For a
+  nearly transparent material the absorption is then too high.  Only
+  Mie theory (=-mie=) is accurate down to $q_{\mathrm{abs}}=10^{-12}q_{\mathrm{ext}}$,
+  but that is the absorption of a compact sphere, a different grain.
 
 - MMF :: To construct fluffy/fractal aggregates, =optool= needs the
   number of monomers $N$, the fractal dimension $D_{\mathrm{f}}$, and a
@@ -1167,6 +1253,8 @@ We are indebted to
 * Bibliography
 #+LATEX: \footnotesize
 - Birnstiel, T. et al. 2018, ApJL 869, L45
+- Curtis, D. et al. 2005, Applied Optics 44, 4102
+- Demyk, K. et al. 2022, A&A 666, A192
 - Bohren, C.F. and Huffman, D.R. 1998, Wiley-VCH, \\
   /Absorption and Scattering of Light by Small Particles/
 - Draine, B. 2003, ApJ 598, 1017
@@ -1180,7 +1268,10 @@ We are indebted to
 - Hovenier, J., 2004, [[https://ui.adsabs.harvard.edu/abs/2004nsm..rept....1H][Report available on ADS]].
 - Hudgins, D. et al. 1993, ApJS 86, 713
 - Jäger, C. et al. 1998, A&A 339, 904
+- Jones, A. 2012, A&A 540, A2
+- Khare, B. et al. 1984, Icarus 60, 127
 - Kitamura, R. et al. 2007, Applied Optics 46,33, p. 8118
+- Koike, C. and Shibai, H. 1990, MNRAS 246, 332
 - Koike, C. et al. 1995, Icarus 114, 203
 - Laor, A. and Draine, B. 1993, ApJ 402, 441
 - Leinonen, J. 2014, Optics Express 22, 1655
@@ -1194,7 +1285,11 @@ We are indebted to
 - Mutschke, H. et al. 2004, A&A 423, 983
 - Okuzumi, S. et al. 2009,  ApJ 707, 1247
 - Palumbo, E. et al. 2006, PCCP 8, 279
+- Posch, Th. et al. 2003, ESA SP-511, 141
+- Posch, Th. et al. 2007, ApJ 668, 993
 - Preibisch, Th. et al. 1993, A&A 279, 577
+- Querry, M. 1987, Report CRDEC-CR-88009, US Army, Aberdeen, \\
+  /Optical Constants of Minerals and Other Materials from the Millimeter to the Ultraviolet/
 - de Rooij W. and van der Stap, C. 1984, A&A 131, 237
 - Steyer, T. 1974, PhD Thesis, The University of Arizona
 - Suto, H. et al. 2006, MNRAS 370, 1599
@@ -1205,6 +1300,8 @@ We are indebted to
 - Warren, S. and Brandt, R. 2008, JGRD,113, D14220
 - Warren, S. 1986, Applied Optics 25, 2650
 - Woitke, P. et al. 2016, A&A 586, A103
+- Zeidler, S. et al. 2011, A&A 526, A68
+- Ysard, N. et al. 2024, A&A 684, A34
 - Zubko, V. et al. 1996, MNRAS 282, 1321
 
 # Start of Setup

@@ -3,6 +3,7 @@
 : amorph.pyroxenes  pyr-mg100/95/80/70/60/50/40                                :
 : amorph.olivines   ol-mg50/40                                   (Dorschner95) :
 : cryst. pyr/ol     pyr-c-mg96 ol-c-mg100/95/00      (Jäger96,Suto06,Fabian01) :
+: cold Mg-silicate  sil-cold  (10K, iron-free glass)         (Demyk22,Ysard24) :
 : Draine ISM dust   astrosil  astrodust(alone,-mie)       (Draine03,Draine+21) :
 : amorphous carbon  c-z    c-p                           (Zubko96,Preibisch93) :
 : graphite,special  c-gra  c-nano  c-org                (Dra.03,Mut.04,Hen.96) :

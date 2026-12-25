@@ -25,6 +25,7 @@ optool.py               Python module for working with optool
 setup.py                Code for python module installation
 optool2tex              Perl program to turn optool command into LaTeX text
 optool-complete         Code for shell-completion of switches and arguments
+optool-inspect          Python program that makes an overview plot for a material
 optool.bib              BibTeX file with all relevant references
 
 
@@ -98,4 +99,5 @@ pyr-mg80-Dorschner1995.lnk      80% Mg pyroxene (amorphous)
 pyr-mg95-Dorschner1995.lnk      95% Mg pyroxene (amorphous) 
 pyr-mg100-Dorschner1995.lnk    100% Mg pyroxene (amorphous) 
 sic-Draine1993.lnk             silicon carbide  (crystalline)
+sil-cold-Demyk2022.lnk         Mg-silicate glass at 10 K, THEMIS 2.0 mix (amorphous)
 sio2-Kitamura2007.lnk          quartz           (amorphous)

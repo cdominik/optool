@@ -46,13 +46,16 @@ foreach (@lines) {
     substr($_,0,$shorter) = "";
     $shorter = 0;
   }
-  if (/^ +`\[?-([a-zA-Z]+)/) {
+  if (/^ +`\[?-([a-zA-Z]+(?:[-_][a-zA-Z0-9]+)*)/) {
     # Start of an option
     $inopt = 1;
     if ($1 eq "a") {
       $manf90 .= "  endif\n  if((what.eq.'-a').or.(what.eq.'-amin').or.(what.eq.'-amax').or.(what.eq.'-apow').or.(what.eq.'-na').or.(what.eq.'all')&\n          .or.(what.eq.'-amean').or.(what.eq.'-asig')) then\n";
     } elsif ($1 eq "l") {
       $manf90 .= "  endif\n  if((what.eq.'-l').or.(what.eq.'-lmin').or.(what.eq.'-lmax').or.(what.eq.'-nl').or.(what.eq.'-nlam').or.(what.eq.'all')) then\n";
+    } elsif ($1 =~ /^update-data/) {
+      # -update-data and -update-data-force are shown together
+      $manf90 .= "  endif\n  if((what.eq.'-update-data').or.(what.eq.'-update-data-force').or.(what.eq.'all')) then\n";
     } else {
       $manf90 .= "  endif\n  if((what.eq.'-$1').or.(what.eq.'all')) then\n";
     }
@@ -61,7 +64,44 @@ foreach (@lines) {
     $inopt = 0;
     $manf90 .= "  endif\n  if(what.eq.'all') then\n";
   }
-  if (length($_) >= 110 and /\\quad/) {
+  if (/^\s+(\*?Example key\*?\s+)(\*?Material\*?\s+)(\*?Keys exist for\*?\s+)(\*?Reference)/) {
+    # The table with the keys for the external lnk files starts here.
+    # Remember where the columns are.
+    $exttable = 1;
+    @extpos = ($-[1],$-[2],$-[3],$-[4]);
+  } elsif ($exttable and /^\s*$/) {
+    $exttable = 0;
+  }
+  if ($exttable) {
+    # A row of that table.  It is too wide, so write the key, the
+    # material and the reference in one line, and what keys exist
+    # as a paragraph below it.
+    next if /^\s*-[- ]+$/;
+    chomp;
+    $_ .= " " x 400;
+    @c = (substr($_,$extpos[0],$extpos[1]-$extpos[0]),
+          substr($_,$extpos[1],$extpos[2]-$extpos[1]),
+          substr($_,$extpos[2],$extpos[3]-$extpos[2]),
+          substr($_,$extpos[3]));
+    foreach $c (@c) {
+      $c =~ s/[`'*]//g;
+      $c =~ s/(?<=[A-Za-z])_\{?(\d)\}?/$1/g;   # H_{2}O, but not 20_1
+      $c =~ s/^\s+|\s+$//g;
+      $c =~ s/\s+/ /g;
+    }
+    $c[3] =~ s/^\[|\]$//g;
+    $_ = sprintf("  %-32s %s (%s)",$c[0],$c[1],$c[3]);
+    $line = "     ";
+    foreach $w (split(/ /,$c[2])) {
+      if (length($line)+length($w) > 72) {
+        $_ .= "\n$line";
+        $line = "     ";
+      }
+      $line .= " $w";
+    }
+    $_ .= "\n$line" if $line =~ /\S/;
+  }
+  elsif (length($_) >= 110 and /\\quad/) {
     # This is the size distribution table. Fix it for this purpose.
     $_=~ s/\\left//g;
     $_=~ s/\\right//g;
@@ -116,7 +156,9 @@ foreach (@lines) {
   next if ($last eq "") and ($_ eq "");
   $last = $_;
   s/\"/\"\"/g;     # a literal " in a Fortran format string
-  $manf90 .= "     write(*,'(\"$_\")')\n";
+  foreach $l (length($_) ? split(/\n/) : ("")) {
+    $manf90 .= "     write(*,'(\"$l\")')\n";
+  }
 }
 $manf90 .= "  endif\nend subroutine manual\n";
 

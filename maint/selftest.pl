@@ -173,6 +173,41 @@ my $tests = [
    cmd => "./optool astrodust 1 -a 1 -mie -o $dir",
    glob => "$dir/dustkappa.dat"},
 
+  # The list of keys for the additional lnk data, from a small index
+  # written here: two papers, one file present, one path that must be
+  # refused, and a pattern that is matched without regard to case.
+  {name => 'list-data',
+   prepare => "rm -rf $dir/data; mkdir -p $dir/data/PaperA2001 && "
+            . "touch $dir/data/PaperA2001/one.lnk && "
+            . "printf '%s\\n' '# KEY  PATH  VERSION' "
+            . "'papera2001-one  PaperA2001/one.lnk  111111111111' "
+            . "'papera2001-two  PaperA2001/two.lnk  222222222222' "
+            . "'evil-key  ../outside.lnk  333333333333' "
+            . "'paperb2002-three  PaperB2002/three.lnk' "
+            . "'other2003-four  Other2003/four.lnk  444444444444' "
+            . "> $dir/data/lnk_index.txt",
+   cmd => "OPTOOL_DATA=$dir/data ./optool -list-data PAPER > $dir/list-data.txt",
+   glob => "$dir/list-data.txt"},
+
+  # A nearly transparent sphere: absorption is 6e-5 of the extinction,
+  # below the limit that DHS needs, and must come out right with Mie.
+  {name => 'mie-weak-absorption',
+   prepare => "rm -f $dir/dustkappa.dat",
+   cmd => "./optool 1.4873:4.7e-6:2.65 -mie -a 0.1 0.1 -l 0.6 -o $dir",
+   glob => "$dir/dustkappa.dat"},
+
+  # A large sphere with |m|<1: the Mie sum needs more terms than |m|x
+  {name => 'mie-large-small-index',
+   prepare => "rm -f $dir/dustkappa.dat",
+   cmd => "./optool 0.1:0.2186:1.67 -mie -a 100 100 -l 4.18 -o $dir",
+   glob => "$dir/dustkappa.dat"},
+
+  # The cold silicate, a file with many wavelengths
+  {name => 'material-sil-cold',
+   prepare => "rm -f $dir/dustkappa.dat",
+   cmd => "./optool sil-cold 1 -a 1 -dhs -o $dir",
+   glob => "$dir/dustkappa.dat"},
+
   {name => 'material-astrosil',
    prepare => "rm -f $dir/dustkappa.dat",
    cmd => "./optool astrosil 1 -a 1 -dhs -o $dir",
