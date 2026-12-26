@@ -38,12 +38,13 @@ The grains are compact spheres (Mie theory).  With -dhs, the default
 method of optool is used instead, a distribution of hollow spheres
 with fmax=0.8.  For crystalline materials, this is the better choice.
 
-To make the plot quickly, the opacities are computed for only 200
-wavelengths, and with -dhs, which is much slower, for 100.  The
-wavelengths are chosen for each material, with more points where n and
-k change quickly.  Use -nlam to get a higher resolution, for example
--nlam 800.  With -dhs, this can take several minutes.  n and k are
-always shown with at least 800 wavelengths.
+The opacities are computed on the automatic wavelength grid of optool
+(-nlam 0), with as many points as the material needs.  With -dhs,
+which is much slower, only 100 wavelengths are used, with more points
+where n and k change quickly.  Use -nlam to set the number of points,
+for example -nlam 800, or -nlam 0 to get the automatic grid also with
+-dhs.  With -dhs, this can take several minutes.  n and k are always
+shown with at least 800 wavelengths.
 
 The plot is written to the file inspect-MATERIAL.pdf in the current
 directory, or to the file named with -o.  The extension of that file
@@ -114,7 +115,8 @@ except ImportError:
 # What we compute
 # ----------------------------------------------------------------------
 LMIN, LMAX = 0.05, 1e4              # wavelength grid in micron
-NLAM, NLAMDHS = 200, 100            # wavelengths for the opacities, Mie and DHS
+NLAM, NLAMDHS = 0, 100              # wavelengths for the opacities, Mie and DHS
+                                    # 0 means the automatic grid of optool
 NLAMNK     = 800                    # wavelengths for n and k, these are cheap
 FEATURES   = 0.6                    # part of the wavelengths that go to features
 NRUNS      = 4                      # how many optool runs at the same time
@@ -152,14 +154,18 @@ def main():
     args = arguments()
     optool = find_optool()
     method = [] if args.dhs else ["-mie"]
-    nlam = args.nlam or (NLAMDHS if args.dhs else NLAM)
+    nlam = args.nlam
+    if nlam is None:
+        nlam = NLAMDHS if args.dhs else NLAM
     lrange = [str(LMIN), str(LMAX)]
     part = 1.           # the part of the wavelength range that we compute
 
-    def run(material, size, what=None, grid=None):
+    def run(material, size, what=None, grid=None, nl=None):
         """Run optool for MATERIAL, return the table it prints."""
         cmd = [optool, material, "1", "-q"] + method + ["-l"]
-        cmd += [grid] if grid else lrange + [str(points(max(nlam, NLAMNK)))]
+        if nl is None:
+            nl = points(max(nlam, NLAMNK))
+        cmd += [grid] if grid else lrange + [str(nl)]
         cmd += ["-a"] + [str(x) for x in size] + ["-print"]
         if what:
             cmd.append(what)
@@ -182,10 +188,16 @@ def main():
         return np.array([[number(x) for x in row]
                          for row in run(material, size, grid=grid)]).T
 
-    def refindex(material):
-        rows = run(material, (1.,), "lnk")
+    def refindex(material, nl=None):
+        rows = run(material, (1.,), "lnk", nl=nl)
         rho = number(rows[0][1])
         return np.array([[number(x) for x in row] for row in rows[1:]]).T, rho
+
+    def wavelengths(material, lam, n, k):
+        """The wavelengths for the opacities of MATERIAL."""
+        if nlam == 0:
+            return refindex(material, 0)[0][0]
+        return adapt_grid(lam, n, k, points(nlam))
 
     mat = args.material
     say = (lambda s: None) if args.quiet else (lambda s: print(s, file=sys.stderr))
@@ -229,12 +241,15 @@ def main():
             ref = None    # the same material under another name
 
     # Run optool for all the opacities, the slowest ones first
-    say("Opacities for %d wavelengths" % points(nlam))
+    grid = wavelengths(mat, lam, n, k)
+    if ref:
+        rgrid = wavelengths(ref, rlam, rn, rk)
+    say("Opacities for %d wavelengths" % len(grid))
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(NRUNS) as pool:
-        grid = write_grid(os.path.join(tmp, "lam.dat"), lam, n, k, points(nlam))
+        grid = write_grid(os.path.join(tmp, "lam.dat"), grid)
         disk = pool.submit(table, mat, DISK, grid)
         if ref:
-            rgrid = write_grid(os.path.join(tmp, "rlam.dat"), rlam, rn, rk, points(nlam))
+            rgrid = write_grid(os.path.join(tmp, "rlam.dat"), rgrid)
             rdisk = pool.submit(table, ref, DISK, rgrid)
             rism = pool.submit(table, ref, ISM, rgrid)
         singles = [pool.submit(table, mat, (a/SPREAD, a*SPREAD), grid)
@@ -364,8 +379,8 @@ def arguments():
     p.add_argument("-dhs", action="store_true", help="use DHS with fmax=0.8 instead of Mie")
     p.add_argument("-noshow", action="store_true", help="write the file, do not open it")
     p.add_argument("-nlam", type=int, metavar="N",
-                   help="number of wavelengths for the opacities "
-                        "(default: %d, with -dhs %d)" % (NLAM, NLAMDHS))
+                   help="number of wavelengths for the opacities, 0 for the "
+                        "automatic grid (default: %d, with -dhs %d)" % (NLAM, NLAMDHS))
     p.add_argument("-q", dest="quiet", action="store_true", help="no progress messages")
     p.add_argument("-man", action="store_true", help="show the full description")
     args = p.parse_args()
@@ -457,11 +472,10 @@ def find_source(material, optool):
             "nlam": len(lam)}
 
 
-def write_grid(path, lam, n, k, nl):
-    """Write a file with about NL wavelengths for the option -l of optool.
-    A part of them is spread evenly in log(lambda).  The others follow
-    the changes of n and of the absorption of small grains.  The
-    wavelengths for the table of numbers are always included."""
+def adapt_grid(lam, n, k, nl):
+    """Choose NL wavelengths.  A part of them is spread evenly in
+    log(lambda).  The others follow the changes of n and of the
+    absorption of small grains."""
     x = np.log(lam)
     m2 = (n + 1j*k)**2
     absorption = np.maximum(((m2 - 1.)/(m2 + 2.)).imag, 1e-8)/lam
@@ -469,10 +483,16 @@ def write_grid(path, lam, n, k, nl):
     weight = np.diff(x)/(x[-1] - x[0])
     if np.isfinite(change).all() and change.sum() > 0:
         weight = (1. - FEATURES)*weight + FEATURES*change/change.sum()
-    special = [l for l in [l0 for l0, _ in LTABLE] + list(LBETA) if lam[0] < l < lam[-1]]
     pos = np.append(0., np.cumsum(weight))
-    grid = np.exp(np.interp(np.linspace(0., pos[-1], nl - len(set(special))), pos, x))
+    grid = np.exp(np.interp(np.linspace(0., pos[-1], nl), pos, x))
     grid[0], grid[-1] = lam[0], lam[-1]
+    return grid
+
+
+def write_grid(path, grid):
+    """Write a file with the wavelengths GRID for the option -l of optool.
+    The wavelengths for the table of numbers are always included."""
+    special = [l for l in [l0 for l0, _ in LTABLE] + list(LBETA) if grid[0] < l < grid[-1]]
     grid = np.unique(["%.7e" % l for l in np.append(grid, special)]).astype(float)
     grid.sort()
     with open(path, "w") as f:
