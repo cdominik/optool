@@ -133,10 +133,16 @@ Compute the CDE approximation of small graphite grains.
 See the [[file:UserGuide.pdf][User Guide]] for more information.
 * Important changes
 
-- Next release ::
+- Release 2.4 ::
   - Automatic wavelength grid ::
-       =-nlam 0= adapts the grid to the features of the material.
-  - Bug fix: =-sparse= now works with irregular wavelength grids ::
+       With =-nlam 0=, =optool= adapts the wavelength grid to the
+       features of the material, with small steps in narrow bands and
+       large steps where the opacity is smooth.  The default grid has
+       not changed.
+  - Bug fix: =-sparse= with irregular wavelength grids ::
+       With a grid from a file, the scattering matrix could be missing
+       at the requested wavelength.
+
 - Release 2.3 ::
   - New built-in material: a cold silicate ::
        The key =sil-cold= is an amorphous, iron-free Mg-silicate

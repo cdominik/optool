@@ -320,7 +320,7 @@ DHS with f_max=0.8.
   =>= If only one wavelength is specified with *-l*, then
   \lambda_max=\lambda_min and n_\lambda=1 are implied.\\
   =>= With *NLAM=0*, the grid is adapted to the features of the
-  material.  Use *-w* and *-l FILE* to reuse a grid.
+  material, see [[#internals][appendix D]].  Use *-w* and *-l FILE* to reuse a grid.
 
 + =-l FILE= ::
 
@@ -1024,7 +1024,7 @@ the data was published./
   address to get the files from there.
 - Without network access :: Put a copy of the repository into that
   directory: \\
-  =git clone https://github.com/cdominik/optool-additional-refind-data ~/.optool=
+  @@latex:{\footnotesize@@ =git clone https://github.com/cdominik/optool-additional-refind-data ~/.optool= @@latex:}@@
 - The list of keys :: All keys are in the file =lnk_index.txt= in the
   repository, and the shell completion shows them once that file is
   in the directory.  =optool -update-data= downloads the current list
@@ -1094,6 +1094,14 @@ the code.
   core being treated as an inclusion inside a mantle matrix.\\
   With a =-w= switch, =optool= will write result of mixing
   into the file =optool_mix.lnk=.
+
+- Automatic wavelength grid :: With =-nlam 0=, =optool= mixes the
+  materials on a very fine grid and keeps only the wavelengths needed
+  to interpolate (log-log) $n$ and the absorption and scattering of a
+  small grain to within 5%, with steps of at most 13%.  Typical grids
+  have 150 points for smooth materials, and 400 for ices and crystals
+  with narrow features.  If noise in the data leads to more than 1000
+  points, the tolerance is increased.
 
 - DHS :: In order to simulate irregularities in grains (irregular
   shapes, or the properties of low-porosity aggregates), =optool=
