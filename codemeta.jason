@@ -7,7 +7,7 @@
     "datePublished": "2020-09-01",
     "dateModified": "2026-12-17",
     "name": "optool",
-    "version": "2.3",
+    "version": "2.4",
     "identifier": " ascl:2104.010",
     "description": "Optool computes dust opacities and scattering matrices",
     "applicationCategory": "Astronomy",
